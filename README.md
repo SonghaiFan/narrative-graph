@@ -7,63 +7,85 @@
   </a>
 </h1>
 
-<p align="center"><b>Time Track Narrative Graph</b></p>
+<p align="center"><b>Time-by-track narrative graph editor and Python LLM story generation engine.</b></p>
 
-<p align="center">时间–轨道叙事图</p>
+<p align="center">时间–轨道叙事图编辑器与 Python 大模型故事生成引擎。</p>
 
 <p align="center">
-  <a href="https://narrative-graph.songhai.site">Live editor / 在线编辑器</a> ·
-  <a href="#running-the-pieces-today--现在怎么运行">Run it / 运行</a> ·
-  <a href="python/README.md">Python engine / Python 引擎</a> ·
-  <a href="docs/THESIS.md">Thesis notes / 论文对照</a>
+  <a href="https://narrative-graph.songhai.site">Live / 在线访问</a> ·
+  <a href="https://github.com/SonghaiFan/narrative-graph/issues">Issues</a> ·
+  <a href="python/README.md">Python Engine / Python 引擎</a> ·
+  <a href="docs/THESIS.md">Docs / 论文对照</a>
 </p>
 
 ![The ttng editor with the Little Red Riding Hood example on three tracks.](.github/brand/screenshot.jpg)
 
-Design a story as a graph, then let an LLM write it. ttng stands for Time Track Narrative Graph: a narrative laid out on a time-by-track grid. The repository is called `narrative-graph`.
+ttng (Time Track Narrative Graph) models stories as nodes and motifs on a time-by-track grid, paired with a Python generation pipeline that turns exported graph JSON into chaptered text. Visit the [live editor](https://narrative-graph.songhai.site) to try the interface directly; see [`docs/REFACTOR.md`](docs/REFACTOR.md) and [`docs/MIGRATION.md`](docs/MIGRATION.md) for current integration status.
 
-先把故事设计成一张图，再让大语言模型把它写出来。ttng 是 Time Track Narrative Graph 的缩写：把叙事排布在“时间 × 轨道”的网格上。仓库名是 `narrative-graph`。
+ttng（Time Track Narrative Graph）将故事建模为时间–轨道网格上的节点与母题，并配套 Python 生成流水线，把导出的图 JSON 转化为分章文本。产品体验请直接访问[在线编辑器](https://narrative-graph.songhai.site)；当前合并与重构进度见 [`docs/REFACTOR.md`](docs/REFACTOR.md) 和 [`docs/MIGRATION.md`](docs/MIGRATION.md)。
 
-A narrative is laid out on a **time × track grid**, where tracks are topics or entities. Nodes are story beats, edges connect beats that share an attribute, and nine reusable **motifs** (Linear, Arch, Ladder, EarlyTurn, LateTurn, SharpBranch, WideBranch, SharpMerge, WideMerge) describe how a plot moves between tracks.
+## Quick Start / 本地运行
 
-叙事排布在 **时间 × 轨道网格** 上，轨道是话题或实体。节点是故事节拍，边连接共享某个属性的节拍；九种可复用的 **母题（motif）**（Linear、Arch、Ladder、EarlyTurn、LateTurn、SharpBranch、WideBranch、SharpMerge、WideMerge）描述情节如何在轨道之间移动。
+Prerequisites: Node.js 22+ and npm for the web editor; Python 3.13+ for the optional story generation engine.
 
-> **Status: early.** Three earlier projects were merged here with their git history intact and are being joined step by step ([docs/REFACTOR.md](docs/REFACTOR.md)). The editor's JSON file goes through the Python writer and back (`python -m ttng_story`); there is no button for it yet, and the writer has never been run against the live OpenAI API. See [docs/MIGRATION.md](docs/MIGRATION.md) for what came from where.
->
-> **状态：早期。** 三个更早的项目连同 git 历史一起合并到了这里，正在一步步整合（[docs/REFACTOR.md](docs/REFACTOR.md)）。编辑器导出的 JSON 可以交给 Python 写作器处理再导回（`python -m ttng_story`）；目前还没有对应的按钮，写作器也还没有接真实的 OpenAI API 跑过。各部分的来源见 [docs/MIGRATION.md](docs/MIGRATION.md)。
-
-## Layout / 目录结构
-
-| Path / 路径 | What it is / 内容 | Came from / 来源 |
-| --- | --- | --- |
-| [apps/web](apps/web) | Graph editor: drag motifs onto the grid, DAG and force views, undo/redo, AI graph generation through OpenRouter (React 19, Vite, Cytoscape)<br>图编辑器：把母题拖到网格上，DAG 和力导向视图，撤销/重做，通过 OpenRouter 用 AI 生成图（React 19、Vite、Cytoscape） | `ttng-constructor` |
-| [python](python) | Generation engine: narrative structure → aligned themes, entities and time periods → LLM writes one chapter per node<br>生成引擎：叙事结构 → 对齐的主题、实体和时间段 → 大语言模型为每个节点写一章 | `gpt_storytale` |
-| [legacy/gpt_storyteller](legacy/gpt_storyteller) | Earlier pipeline. Kept only to lift cartographer, journalist and graph code into `python/`, then to be deleted<br>更早的流水线。只为把 cartographer、journalist 和图相关代码迁到 `python/` 而保留，之后会删除 | `gpt_storyteller` |
-| [schema](schema) | The graph, graph-file and story JSON Schemas, with the fixtures both test suites read<br>图、图文件和故事的 JSON Schema，以及两套测试共用的测试数据 | – |
-| [examples](examples) | A finished sample: Little Red Riding Hood, nine chapters on three tracks (load it from the editor's left panel)<br>一个完成的示例：小红帽，三条轨道上的九章（可在编辑器左侧面板加载） | – |
-| [docs](docs) | Notes, including [how the code maps to the thesis](docs/THESIS.md)<br>笔记，包括[代码与论文的对应关系](docs/THESIS.md) | – |
-
-## Running the pieces today / 现在怎么运行
-
-Web editor:
-
-网页编辑器：
+前置环境：运行网页编辑器需要 Node.js 22+ 与 npm；运行可选的 Python 故事生成引擎需要 Python 3.13+。
 
 ```bash
-cd apps/web
-npm install
-npm run dev    # the AI dialog asks for your own OpenRouter key; none is needed to edit
+git clone https://github.com/SonghaiFan/narrative-graph.git
+cd narrative-graph/apps/web
+npm ci
+npm run dev
 ```
 
-Python engine: see [python/README.md](python/README.md).
+Open `http://localhost:3000`. No API key is needed to edit graphs; the AI graph generator prompts for a user-supplied OpenRouter key in the browser.
 
-Python 引擎：见 [python/README.md](python/README.md)。
+打开 `http://localhost:3000`。编辑叙事图无需任何 API Key；AI 构图弹窗会在浏览器中要求输入你自己的 OpenRouter 密钥。
 
-## License / 许可
+To set up the Python engine (`python/.env-template` defines `OPENAI_API_KEY` and `OPENROUTER_API_KEY`; see [`python/README.md`](python/README.md) for running `python -m ttng_story`):
 
-[MIT](LICENSE). The repository was called `gpt_storytale` until it was renamed to `SonghaiFan/narrative-graph`; the old address redirects.
+如需配置 Python 引擎（`python/.env-template` 包含 `OPENAI_API_KEY` 与 `OPENROUTER_API_KEY`，运行 `python -m ttng_story` 详见 [`python/README.md`](python/README.md)）：
 
-[MIT](LICENSE)。仓库在改名为 `SonghaiFan/narrative-graph` 之前叫 `gpt_storytale`；旧地址会自动跳转。
+```bash
+cd python
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env-template .env
+```
+
+## Architecture & Structure / 技术栈与目录结构
+
+**Tech Stack / 技术栈**: React 19, TypeScript, Vite 6, Cytoscape.js, `@dnd-kit` (`apps/web`); Python 3, `langchain-core`, `openai`, `pytest` (`python`); JSON Schema (`schema`).
+
+| Path / 路径 | Description / 说明 |
+| --- | --- |
+| [`apps/web/`](apps/web/) | Time-by-track graph editor with DAG/force views, undo/redo, and OpenRouter AI generation<br>时间–轨道图编辑器，支持 DAG/力导向视图、撤销/重做与 OpenRouter AI 生成 |
+| [`python/`](python/) | Alignment and LLM chapter generation engine (`ttng_story.py`, `storytale.py`)<br>叙事对齐与大模型分章生成引擎（`ttng_story.py`、`storytale.py`） |
+| [`schema/`](schema/) | Shared JSON Schemas (`graph`, `graph-file`, `story`) and cross-suite fixtures<br>共享的 JSON Schema（`graph`、`graph-file`、`story`）与跨测试套件固件 |
+| [`examples/`](examples/) | Sample narrative graph (`little-red-riding-hood.json`) loadable in the editor<br>示例叙事图（`little-red-riding-hood.json`），可在编辑器中加载 |
+| [`docs/`](docs/) | Migration, refactor, and thesis mapping notes (`THESIS.md`, `REFACTOR.md`, `MIGRATION.md`)<br>迁移、重构与论文对照文档（`THESIS.md`、`REFACTOR.md`、`MIGRATION.md`） |
+| [`legacy/`](legacy/) | Earlier `gpt_storyteller` pipeline retained temporarily during migration into `python/`<br>早期 `gpt_storyteller` 流水线，迁入 `python/` 期间临时保留 |
+
+## Development & Testing / 开发与测试
+
+| Command / 命令 | Scope / 目录 | Purpose / 用途 |
+| --- | --- | --- |
+| `npm run dev` | `apps/web` | Start Vite dev server on `http://localhost:3000`<br>在 `http://localhost:3000` 启动 Vite 开发服务器 |
+| `npm run typecheck` | `apps/web` | Type-check TypeScript (`tsc --noEmit`)<br>运行 TypeScript 类型检查（`tsc --noEmit`） |
+| `npm test` | `apps/web` | Run Vitest unit and schema tests (`vitest run`)<br>运行 Vitest 单元与 Schema 测试（`vitest run`） |
+| `npm run build` | `apps/web` | Build production bundle (`vite build`)<br>生成生产构建（`vite build`） |
+| `python -m pytest` | `python` | Run Python engine tests (install `requirements-dev.txt` first)<br>运行 Python 引擎测试（需先安装 `requirements-dev.txt`） |
+
+## Contributing / 参与贡献
+
+1. Fork this repository and create a feature branch from `main`.<br>Fork 本仓库，并从 `main` 分支切出新分支。
+2. Run `npm run typecheck`, `npm test`, and `npm run build` in `apps/web/`, plus `python -m pytest` in `python/` when touching Python or schema files.<br>在 `apps/web/` 运行 `npm run typecheck`、`npm test`、`npm run build`；如涉及 Python 或 Schema 改动，同时在 `python/` 运行 `python -m pytest`。
+3. Open a pull request describing the change and verification results.<br>提交 Pull Request，说明改动内容与本地校验结果。
+
+## License / 许可证
+
+[MIT](LICENSE). Previously named `gpt_storytale` (old URLs redirect here).
+
+采用 [MIT](LICENSE) 许可证。本仓库曾用名为 `gpt_storytale`（旧地址会自动重定向至此）。
 
 ---
 
