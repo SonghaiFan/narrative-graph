@@ -126,7 +126,8 @@ export default {
       Object.assign(schema.properties.nodes,{minItems:minNodes,maxItems:maxNodes});
       // Web citations and typography can change when the model retypes a passage.
       // Refer to whole milestones by index and recover the original text verbatim.
-      const passages = search ? sourceText.split(/\n+/).map(line => line.trim()).filter(Boolean) : [];
+      const passages = search ? Array.from(new Intl.Segmenter(undefined, {granularity:'sentence'}).segment(sourceText),
+        part => part.segment.trim()).filter(Boolean) : [];
       let instructions = buildSystemInstruction(rows,cols,search);
       let input = sourceText;
       if (passages.length > 1) {
