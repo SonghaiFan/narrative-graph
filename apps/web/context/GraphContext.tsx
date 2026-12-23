@@ -1,3 +1,5 @@
+import { remember, restore } from '../utils/session';
+import type { Origin } from '../utils/continuation';
 
 import React, { createContext, useContext, useState, useCallback, useEffect, useMemo } from 'react';
 import { NarrativeGraph, NarrativeNode, Motif, Source } from '../types';
@@ -32,7 +34,10 @@ interface GraphContextType {
     visibleRowLabels: string[]; // Computed visible labels
 
     // Actions
-    setGraphData: (nodes: NarrativeNode[], sources?: Source[], structure?: Structure) => void;
+    origin: Origin;
+    sourceText: string;
+    setGraphData: (nodes: NarrativeNode[], sources?: Source[], structure?: Structure, origin?: Origin, sourceText?: string) => void;
+    appendEvents: (nodes: NarrativeNode[], sources: Source[]) => void;
     addMotifToGraph: (motif: Motif, startT: number, startH: number) => void;
     addManualNode: (t: number, h: number) => void;
     moveNode: (nodeId: string, t: number, h: number) => void;
@@ -68,6 +73,8 @@ const GraphContext = createContext<GraphContextType | undefined>(undefined);
 
 // --- State Types ---
 interface AppState {
+    origin: Origin;
+    sourceText: string;
     graph: NarrativeGraph;
     gridCols: number;
     availableAttributes: string[];
@@ -79,6 +86,7 @@ interface AppState {
 }
 
 const INITIAL_STATE: AppState = {
+    origin: 'manual', sourceText: '',
     graph: { nodes: [], edges: [], sources: [] },
     gridCols: DEFAULT_COLS_COUNT,
     availableAttributes: DEFAULT_ATTRIBUTES,
@@ -101,14 +109,16 @@ export const GraphProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         past: AppState[];
         present: AppState;
         future: AppState[];
-    }>({
+    }>(() => ({
         past: [],
-        present: INITIAL_STATE,
+        present: restore('editor', INITIAL_STATE),
         future: []
-    });
+    }));
 
     // Helpers
     const { past, present, future } = history;
+
+    useEffect(() => remember('editor', present), [present]);
 
     // Derived values for backward compatibility and ease of use
     const {
@@ -232,7 +242,8 @@ export const GraphProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     // --- ACTIONS ---
 
-    const setGraphData = (nodes: NarrativeNode[], sources: Source[] = [], structure?: Structure) => {
+    const setGraphData = (nodes: NarrativeNode[], sources: Source[] = [], structure?: Structure,
+        origin: Origin = sources.length ? 'news' : 'manual', sourceText = '') => {
         const nextAvailableAttributes = new Set(availableAttributes);
         const nextRowLabelMap = { ...rowLabelMap };
 
@@ -257,7 +268,19 @@ export const GraphProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             linkingPredicate: structure?.predicate ?? DEFAULT_LINK_PREDICATE,
             hiddenLabels: [],
             gridCols: Math.max(maxTime + 1, DEFAULT_COLS_COUNT),
-            graph: { nodes, edges: [], sources }
+            origin, sourceText, graph: { nodes, edges: [], sources }
+        });
+    };
+
+    const appendEvents = (nodes: NarrativeNode[], sources: Source[]) => {
+        const labels = { ...rowLabelMap };
+        for (const attr of availableAttributes) labels[attr] = orderLabels(nodes, attr, labels[attr]);
+        const allSources = [...(graph.sources ?? []), ...sources];
+        pushState({
+            rowLabelMap: labels,
+            gridCols: Math.max(gridCols, ...nodes.map(n => n.time+1)),
+            graph: { ...graph, nodes: [...graph.nodes,...nodes],
+                sources: [...new Map(allSources.map(s => [s.uri,s])).values()] },
         });
     };
 
@@ -616,6 +639,7 @@ export const GraphProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const clearGraph = () => {
         pushState({
+            origin: 'manual', sourceText: '',
             graph: { nodes: [], edges: [], sources: [] },
             hiddenLabels: [],
             rowLabelMap: {
@@ -637,7 +661,7 @@ export const GraphProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         <GraphContext.Provider value={{
             graph, gridConfig, availableAttributes, activeAttribute, linkingAttribute, linkingPredicate,
             rowLabelMap, hiddenLabels, visibleRowLabels,
-            setGraphData, addMotifToGraph, addManualNode, moveNode, updateNode, deleteNode,
+            origin: present.origin, sourceText: present.sourceText, appendEvents, setGraphData, addMotifToGraph, addManualNode, moveNode, updateNode, deleteNode,
             setActiveAttribute, setLinkingAttribute, setLinkingPredicate, addAttribute, deleteAttribute,
             updateRowLabel, reorderTracks, toggleTrackVisibility, createTrack, deleteTrack,
             adjustGrid, clearGraph,

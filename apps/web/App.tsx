@@ -112,7 +112,7 @@ const AppContent: React.FC = () => {
 
   const loadExample = () => {
     const parsed = parseGraphFile(redRidingHood);
-    if (parsed) setGraphData(parsed.nodes, parsed.sources, parsed.structure);
+    if (parsed) setGraphData(parsed.nodes, parsed.sources, parsed.structure, 'fiction');
     setPane('Graph');
   };
   const importFile = async (file: File) => {
@@ -170,7 +170,7 @@ const AppContent: React.FC = () => {
           <div className="flex items-center gap-3">
             {/* The tt·ng wordmark: the shared crossbar is a track, the dot a story beat. */}
             <h1 className="m-0 leading-none">
-              <img src="/brand/ttng-wordmark.svg" alt="ttng" className="block h-9 w-auto" />
+              <button aria-label="Start or open a story" onClick={()=>setFlow('start')}><img src="/brand/ttng-wordmark.svg" alt="ttng" className="block h-9 w-auto" /></button>
             </h1>
             <p className="hidden xl:block border-l border-neutral-200 pl-3 text-[10px] text-neutral-400 uppercase tracking-widest font-medium">Time-Track Narrative Graph</p>
           </div>

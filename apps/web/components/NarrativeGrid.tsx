@@ -1,3 +1,4 @@
+import type { Proposal } from '../utils/continuation';
 import React, {
   useMemo,
   useState,
@@ -78,6 +79,7 @@ export const NarrativeGrid: React.FC<NarrativeGridProps> = ({
     deleteTrack,
   } = useGraphContext();
 
+  const [proposal, setProposal] = useState<Proposal|null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
@@ -258,7 +260,21 @@ export const NarrativeGrid: React.FC<NarrativeGridProps> = ({
   const totalWidth =
     dynamicLabelWidth + gridConfig.cols * CELL_WIDTH + RIGHT_MARGIN;
   // Use gridConfig.rows which is now strictly synced to visibleRowLabels length
-  const totalHeight = gridConfig.rows * CELL_HEIGHT;
+  const totalHeight = Math.max(gridConfig.rows, ...(proposal?.nodes.map(n=>n.track+1) ?? [])) * CELL_HEIGHT;
+
+  useEffect(() => {
+    const target = proposal?.nodes.at(-1) ?? visibleNodes.find(n=>n.id===selectedNodeId);
+    const scroller = scrollContainerRef.current;
+    const card = graphCardRef.current;
+    if (!target || !scroller || !card) return;
+    const view = scroller.getBoundingClientRect(), rect = card.getBoundingClientRect();
+    const x = rect.left + dynamicLabelWidth + (target.time+.5)*CELL_WIDTH;
+    const y = rect.top + (target.track+.5)*CELL_HEIGHT;
+    scroller.scrollBy({
+      left: x > view.right-36 ? x-view.right+48 : x < view.left+36 ? x-view.left-48 : 0,
+      top: y > view.bottom-36 ? y-view.bottom+48 : y < view.top+36 ? y-view.top-48 : 0,
+    });
+  }, [selectedNodeId, proposal, dynamicLabelWidth]);
 
   const isDragging = !!draggedMotif || !!draggedNode;
   const activeHoverCell = isDragging ? hoverCell : internalHoverCell;
@@ -405,6 +421,20 @@ export const NarrativeGrid: React.FC<NarrativeGridProps> = ({
                 />
               )}
 
+              {proposal && <svg aria-label="Proposed connections" className="absolute inset-0 pointer-events-none z-40 overflow-visible" width={totalWidth} height={totalHeight}>
+                {proposal.links.map(e=>{
+                  const all = [...proposal.nodes,...graph.nodes];
+                  const a = all.find(n=>n.id===e.sourceId)!;
+                  const b = all.find(n=>n.id===e.targetId)!;
+                  if (!a || !b) return null;
+                  return <line key={e.id} x1={dynamicLabelWidth+(a.time+.5)*CELL_WIDTH} y1={(a.track+.5)*CELL_HEIGHT}
+                    x2={dynamicLabelWidth+(b.time+.5)*CELL_WIDTH} y2={(b.track+.5)*CELL_HEIGHT} stroke="#38658b" strokeWidth="2" strokeDasharray="5 4"/>;
+                })}
+                {proposal.nodes.map(n=><g key={n.id} transform={`translate(${dynamicLabelWidth+(n.time+.5)*CELL_WIDTH},${(n.track+.5)*CELL_HEIGHT})`}>
+                  <circle r="22" fill="#eef5ff" stroke="#38658b" strokeWidth="2" strokeDasharray="5 4"/>
+                  <text textAnchor="middle" y="6" fill="#38658b" fontSize="20">+</text>
+                </g>)}
+              </svg>}
               {/* Layer 4: Real Nodes */}
               <div className="absolute inset-0 z-40 pointer-events-none">
                 {Array.from(nodesByCell.entries()).map(([key, group]) => {
@@ -553,7 +583,7 @@ export const NarrativeGrid: React.FC<NarrativeGridProps> = ({
 
       {/* UNIFIED GRAPH INSPECTOR */}
       {inspectorType && inspectorData && (
-        <GraphInspector
+        <GraphInspector preview={setProposal}
           type={inspectorType}
           data={inspectorData}
           clusterNodes={inspectorType === "node" ? activeCluster : undefined}

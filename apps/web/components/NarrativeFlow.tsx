@@ -5,11 +5,12 @@ import { DEFAULT_MODEL, SUGGESTED_MODELS, generateGraphFromPrompt } from '../ser
 import { plan, reusable, timeline } from '../services/narration';
 import { assembleText, storyInput, writeStory } from '../services/story';
 import { loadApiKey, saveApiKey, loadModel, saveModel } from '../utils/apiKey';
+import { remember, restore } from '../utils/session';
 import './narrative-flow.css';
 
 export type Flow = 'start' | 'read' | 'write' | null;
 const sample = 'At dawn, Mara found a sealed letter on the ferry. Across the bay, Leo waited for a message from his sister. When the ferry docked, Mara recognized Leo from the photograph inside. Together they followed the letter’s directions to the old lighthouse.';
-const modes = {source: 'Paste text', fiction: 'Creative fiction', news: 'Real news'};
+const modes = {source: 'Paste text', news: 'Research a topic', fiction: 'Start with an idea'};
 const hosted = location.origin === 'https://narrative-graph.songhai.site';
 
 function Illustration({ reverse }: { reverse: boolean }) {
@@ -36,9 +37,13 @@ export function NarrativeFlow({ flow, change, loadExample, importFile }: {
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef<AbortController | null>(null);
   const [mode, setMode] = useState<keyof typeof modes>('source');
-  const [inputs, setInputs] = useState({source: '', fiction: '', news: ''});
-  const [draft, setDraft] = useState<{graph: string; text: string; generated?: boolean} | null>(null);
-  const [personal, setPersonal] = useState(!hosted);
+  const [inputs, setInputs] = useState(()=>restore('inputs',{source: '', fiction: '', news: ''}));
+  const [draft, setDraft] = useState<{graph: string; text: string; generated?: boolean} | null>(()=>restore('draft',null));
+  useEffect(()=>remember('draft', draft), [draft]);
+  useEffect(()=>remember('inputs', inputs), [inputs]);
+  const fileInput = useRef<HTMLInputElement>(null);
+  function start(next: keyof typeof modes) { setMode(next); go('read'); }
+  const [personal, setPersonal] = useState(()=>!hosted || restore('personal',false));
   const [key, setKey] = useState(loadApiKey);
   const [model, setModel] = useState(() => loadModel() || DEFAULT_MODEL);
   const [busy, setBusy] = useState(false);
@@ -88,7 +93,7 @@ export function NarrativeFlow({ flow, change, loadExample, importFile }: {
           mode === 'news', token, model, fetch, mode === 'source', controller.signal);
         if (controller.signal.aborted) return;
         if (!result.nodes.length) throw new Error('No events found. Add a passage with specific actions.');
-        setGraphData(result.nodes, result.sources, { organising: 'Topic', linking: 'Entity' });
+        setGraphData(result.nodes, result.sources, { organising: 'Topic', linking: 'Entity' }, mode, mode==='source' ? input : '');
         go(null);
       } else {
         const prose = update && localUpdate ? keep.map(p => p.text).join('\n\n')
@@ -109,27 +114,37 @@ export function NarrativeFlow({ flow, change, loadExample, importFile }: {
     onCancel={e => {e.preventDefault(); go(null);}}>
     {flow === 'start' ? <>
       <div className="flow-mast"><img src="/brand/ttng-wordmark.svg" alt="ttng"/><span>Time-Track Narrative Graph</span></div>
-      <h2 id="flow-title" tabIndex={-1}>Where does your story start?</h2>
+      <h2 id="flow-title" tabIndex={-1}>What are you starting with?</h2>
+      {graph.nodes.length > 0 && <button className="resume" onClick={()=>go(null)}>Resume editing · {graph.nodes.length} events <ArrowRight/></button>}
       <div className="flow-paths">
-        <button aria-label="Text to Graph" onClick={()=>go('read')}>
+        <section>
           <Illustration reverse={false}/>
-          <strong>Text <ArrowRight/> Graph</strong>
-          <span>Paste a story or article to map its events, characters and connections.</span>
-        </button>
-        <button aria-label="Graph to Text" onClick={()=>go('write')}>
+          <h3>Understand a story</h3>
+          <p>See events and connections on a timeline.</p>
+          <button onClick={()=>start('source')}>Paste text <ArrowRight/></button>
+          <button onClick={()=>start('news')}>Research a topic <ArrowRight/></button>
+        </section>
+        <section>
           <Illustration reverse/>
-          <strong>Graph <ArrowRight/> Text</strong>
-          <span>Turn a narrative graph into a draft you can edit, copy and download.</span>
-        </button>
+          <h3>Create a story</h3>
+          <p>Shape a plot and turn it into a draft.</p>
+          <button onClick={()=>start('fiction')}>Start with an idea <ArrowRight/></button>
+          <button onClick={()=>fileInput.current?.click()}>Open a graph <Upload/></button>
+          <input hidden ref={fileInput} type="file" accept=".json,application/json" onChange={async e=>{
+            const file=e.target.files?.[0]; e.target.value='';
+            if (file) try {await importFile(file); go(null);} catch {setError('Choose a TTNG graph JSON file with events.');}
+          }}/>
+        </section>
       </div>
+      {error && <p role="alert">{error}</p>}
       <div className="flow-links">
-        <button onClick={()=>go(null)}><PencilLine/>{graph.nodes.length ? 'Return to editor' : 'Open blank editor'}</button>
+        {graph.nodes.length ? <button onClick={()=>go('write')}><PencilLine/>Write from current graph</button> : <button onClick={()=>go(null)}><PencilLine/>Open blank editor</button>}
         {!graph.nodes.length && <button onClick={()=>{loadExample(); go(null);}}><BookOpen/>Explore an example</button>}
       </div>
     </> : flow && <>
       <header>
         <button aria-label="Choose a direction" onClick={()=>go('start')}><ArrowLeft/></button>
-        <h2 id="flow-title" tabIndex={-1}>{writing ? 'Graph → Text' : 'Text → Graph'}</h2>
+        <h2 id="flow-title" tabIndex={-1}>{writing ? 'Graph → Text' : modes[mode]}</h2>
         <button aria-label="Return to editor" onClick={()=>go(null)}><X/></button>
       </header>
       {empty ? <div className="flow-empty">
@@ -170,7 +185,7 @@ export function NarrativeFlow({ flow, change, loadExample, importFile }: {
             <a href={`data:text/plain;charset=utf-8,${encodeURIComponent(text)}`} download="ttng-story.txt"><Download/>Download .txt</a>
           </div>
         </>}
-        {hosted && <label className="flow-key"><input type="checkbox" checked={personal} disabled={busy} onChange={e=>setPersonal(e.target.checked)}/>Use my own OpenRouter key</label>}
+        {hosted && <label className="flow-key"><input type="checkbox" checked={personal} disabled={busy} onChange={e=>{remember('personal',e.target.checked);setPersonal(e.target.checked);}}/>Use my own OpenRouter key</label>}
         {personal && <div className="flow-credentials">
           <input type="password" aria-label="OpenRouter API key" autoComplete="off" placeholder="OpenRouter API key" value={key} onChange={e=>{setKey(e.target.value);saveApiKey(e.target.value);}}/>
           <input list="ttng-models" aria-label="OpenRouter model" value={model} onChange={e=>{setModel(e.target.value);saveModel(e.target.value);}}/>
@@ -184,7 +199,7 @@ export function NarrativeFlow({ flow, change, loadExample, importFile }: {
             }}>Use as source <ArrowRight/></button>
           : <button onClick={()=>go(null)}>Back to editor</button>}
           <button className="flow-primary" disabled={busy || (personal && !(writing && localUpdate) && (!key.trim() || !model.trim())) || (writing ? !assembled : !input.trim() || input.length>limit)}
-            onClick={()=>generate(!!partial)}>{busy ? 'Generating…' : partial ? 'Update draft' : writing ? 'Generate text' : 'Generate graph'}<ArrowRight/></button>
+            onClick={()=>generate(!!partial)}>{busy ? 'Generating…' : partial ? 'Update draft' : writing ? 'Generate text' : mode==='news' ? 'Search and map' : mode==='fiction' ? 'Create story graph' : 'Map events'}<ArrowRight/></button>
         </footer>
       </>}
       {error && <p role="alert">{error}</p>}

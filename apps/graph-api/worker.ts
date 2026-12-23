@@ -1,3 +1,4 @@
+import { suggestionFormat, suggestionPrompt, checkSuggestion } from '../web/services/suggest';
 import { narrate, writingInstructions, proseFormat } from '../web/services/narration';
 import { DurableObject } from 'cloudflare:workers';
 import { buildSystemInstruction, responseSchema, toNodes } from '../web/services/ai';
@@ -26,7 +27,8 @@ export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     const writing = path === '/write';
-    if (!writing && path !== '/generate') return fail(404, 'Unknown route.');
+    const suggesting = path === '/suggest';
+    if (!writing && !suggesting && path !== '/generate') return fail(404, 'Unknown route.');
     if (request.headers.get('Origin') !== origin) return fail(403, 'Use Narrative Graph.');
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (request.method !== 'POST') return fail(405, 'Use POST.');
@@ -34,7 +36,8 @@ export default {
     if (!request.headers.has('Content-Length') || Number(request.headers.get('Content-Length')) > 64000 ||
         request.headers.has('Content-Encoding')) return fail(413, 'Shorten your prompt.');
     const body = await request.json().catch(() => null) ?? {};
-    const { prompt, rows, cols, search, extract = false, events, links, keep = [] } = body;
+    const { prompt, rows, cols, extract = false, events, links, keep = [], mode, context } = body;
+    const search = suggesting ? mode === 'news' : body.search;
     if (writing) {
       if (!Array.isArray(keep) || keep.length > 100 || !keep.every(p => Number.isInteger(p?.time) && typeof p.text === 'string' && p.text.trim()) ||
           !Array.isArray(events) || !events.length || events.length > 100 ||
@@ -42,6 +45,11 @@ export default {
           !events.some(e => e.content.trim()) || !Array.isArray(links) ||
           !links.every(pair => Array.isArray(pair) && pair.length === 2 && pair.every(i => Number.isInteger(i) && i >= 0 && i < events.length)))
         return fail(400, 'Use a graph with text and up to 100 events.');
+    } else if (suggesting) {
+      if (!['source','fiction','news'].includes(mode) || !['Continue','Branch','Merge'].includes(context?.action)
+          || !Array.isArray(context.slots) || ![1,2].includes(context.slots.length)
+          || (mode === 'source' && typeof context.source !== 'string'))
+        return fail(400, 'Check the event and its direction.');
     } else if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > (extract ? 12000 : 2000) || typeof extract !== 'boolean' || (extract && search) ||
         typeof search !== 'boolean' || ![rows, cols].every(n => Number.isInteger(n) && n >= 1 && n <= 50))
       return fail(400, 'Check your input length and use a grid up to 50 × 50.');
@@ -74,19 +82,19 @@ export default {
         });
         return Response.json({ text }, { headers });
       }
-      const minNodes = extract ? 1 : Math.min(5, cols);
+      const minNodes = extract || search ? 1 : Math.min(5, cols);
       const maxNodes = Math.min(18, rows * cols);
-      const schema = responseSchema(rows, cols, extract);
+      const schema = responseSchema(rows ?? 1, cols ?? 1, extract);
       Object.assign(schema.properties.nodes, { minItems: minNodes, maxItems: maxNodes });
       const response = await fetch('https://api.openai.com/v1/responses', {
         method: 'POST', signal: AbortSignal.timeout(90000),
         headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model: 'gpt-4.1-mini', store: false, max_output_tokens: 5000,
-            instructions: buildSystemInstruction(rows, cols, search, extract) +
-              (extract ? '' : `\nProduce a complete sequence of ${minNodes} to ${maxNodes} events spread across the timeline, one per occupied cell. Keep URLs out of the JSON. Write all node content in the user's language.`),
-            input: prompt,
-            text: { format: { type: 'json_schema', name: 'narrative_graph', strict: true, schema } },
+            instructions: suggesting ? suggestionPrompt(mode) : buildSystemInstruction(rows, cols, search, extract) +
+              (extract || search ? '' : `\nProduce a complete sequence of ${minNodes} to ${maxNodes} events spread across the timeline, one per occupied cell. Keep URLs out of the JSON. Write all node content in the user's language.`),
+            input: suggesting ? JSON.stringify(context) : prompt,
+            text: { format: suggesting ? {type:'json_schema', ...suggestionFormat} : { type: 'json_schema', name: 'narrative_graph', strict: true, schema } },
             ...(search ? { tools: [{ type: 'web_search', search_context_size: 'low' }], tool_choice: 'required',
               max_tool_calls: 1, include: ['web_search_call.action.sources'] } : {}),
         }),
@@ -97,9 +105,6 @@ export default {
       const parts = data.output.flatMap(item => item.content ?? []);
       const text = parts.find(part => part.type === 'output_text')?.text;
       if (!text?.trim()) return fail(502, 'No draft returned. Try again.');
-      const nodes = toNodes(JSON.parse(text), search);
-      if (nodes.length < minNodes || nodes.length > maxNodes || nodes.some(n => !n.content.trim() || n.track < 0 || n.track >= rows || n.time < 0 || n.time >= cols))
-        return fail(502, 'The graph did not fit the grid. Try again.');
       const sources = new Map();
       if (search) {
         for (const source of [...parts.flatMap(p => p.annotations ?? []), ...data.output.flatMap(item => item.action?.sources ?? [])]) {
@@ -108,6 +113,16 @@ export default {
         }
         if (!sources.size) return fail(502, 'No web sources found. Try a more specific news topic.');
       }
+      if (suggesting) {
+        const citations = [...sources.values()];
+        try {
+          const proposed = checkSuggestion(JSON.parse(text).events, context.slots.length, mode, context.source, citations);
+          return Response.json({events:proposed, sources:citations}, {headers});
+        } catch { return fail(422, 'No supported event found. Try another direction or add it manually.'); }
+      }
+      const nodes = toNodes(JSON.parse(text), search);
+      if (nodes.length < minNodes || nodes.length > maxNodes || nodes.some(n => !n.content.trim() || n.track < 0 || n.track >= rows || n.time < 0 || n.time >= cols))
+        return fail(502, 'The graph did not fit the grid. Try again.');
       return Response.json({ nodes, sources: [...sources.values()], recommendedRows: rows, recommendedCols: cols }, { headers });
     } catch (error) {
       if (error instanceof Response) return error;

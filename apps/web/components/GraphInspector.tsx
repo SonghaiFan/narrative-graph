@@ -1,3 +1,5 @@
+import { NextEvent } from './NextEvent';
+import type { Proposal } from '../utils/continuation';
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { NarrativeNode, NarrativeEdge, NarrativeGraph } from '../types';
@@ -6,6 +8,7 @@ import { Dropdown } from './Dropdown';
 import { MultiSelectDropdown } from './MultiSelectDropdown';
 
 interface GraphInspectorProps {
+  preview?: (p:Proposal|null)=>void;
   type: 'node' | 'edge';
   data: NarrativeNode | NarrativeEdge;
   clusterNodes?: NarrativeNode[]; // For handling stacked nodes
@@ -25,7 +28,7 @@ interface GraphInspectorProps {
 }
 
 export const GraphInspector: React.FC<GraphInspectorProps> = ({ 
-    type,
+    type, preview,
     data, 
     clusterNodes = [],
     graph,
@@ -65,6 +68,8 @@ export const GraphInspector: React.FC<GraphInspectorProps> = ({
         setLocalContent(nodeData.content || '');
     }
     
+  }, [nodeData?.id, nodeData?.content, nodeData?.attributes, mode]);
+  useEffect(() => {
     // Reset position logic: If preview, snap to target. If edit, allow persistence or smart placement.
     // In Portal mode, x and y are viewport coordinates passed from parent.
     // For preview (tooltip), we always want to track the node (x,y updates on scroll).
@@ -74,7 +79,7 @@ export const GraphInspector: React.FC<GraphInspectorProps> = ({
     // If x/y change due to scroll, we update position unless dragging.
     if (!isDragging.current) {
         setPosition({ 
-            x: x + 25, 
+            x: mode === 'edit' && x > 350 ? x - 345 : x + 25,
             y: mode === 'edit' ? y - (type === 'node' ? 100 : 50) : y + 25 
         });
     }
@@ -187,8 +192,8 @@ export const GraphInspector: React.FC<GraphInspectorProps> = ({
 
   const content = (
     <div 
-        className={`absolute ${mode === 'preview' ? 'z-[9999]' : 'z-[10000]'}`}
-        style={{ left: position.x, top: position.y }}
+        className={`absolute ${mode === 'edit' ? 'ttng-inspector' : ''} ${mode === 'preview' ? 'z-[9999]' : 'z-[10000]'}`}
+        style={{ left: Math.max(6,Math.min(position.x,window.innerWidth-326)), top: Math.max(6,Math.min(position.y,window.innerHeight-454)), pointerEvents:mode==='preview'?'none':'auto' }}
         onClick={(e) => e.stopPropagation()} // Prevent closing when clicking inside
     >
         {/* RENDER: PREVIEW MODE (Node Only) */}
@@ -231,7 +236,7 @@ export const GraphInspector: React.FC<GraphInspectorProps> = ({
 
         {/* RENDER: EDIT MODE */}
         {mode === 'edit' && (
-            <div className="w-80 bg-white rounded-xl shadow-2xl border border-neutral-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200 ring-1 ring-neutral-900/5">
+            <div style={{maxWidth:'calc(100vw - 12px)',maxHeight:'calc(100dvh - 12px)'}} className="w-80 bg-white rounded-xl shadow-2xl border border-neutral-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200 ring-1 ring-neutral-900/5">
                 {/* Header */}
                 <div 
                     className="h-10 bg-neutral-50/80 backdrop-blur border-b border-neutral-200 flex items-center justify-between px-3 shrink-0 cursor-move active:cursor-grabbing select-none"
@@ -279,11 +284,6 @@ export const GraphInspector: React.FC<GraphInspectorProps> = ({
                     {/* NODE CONTENT */}
                     {type === 'node' && nodeData && (
                         <>
-                            <div className="flex items-center justify-between">
-                                <label className="text-xs font-medium text-neutral-400">Source Motif</label>
-                                <div className="text-xs font-bold text-neutral-700 bg-neutral-100 px-2 py-0.5 rounded-full">{nodeData.motifSource || 'Manual'}</div>
-                            </div>
-
                             <div className="space-y-1.5">
                                 <div className="flex items-center gap-2">
                                     <AlignLeft className="w-3 h-3 text-neutral-400" />
@@ -298,10 +298,11 @@ export const GraphInspector: React.FC<GraphInspectorProps> = ({
                                 />
                             </div>
 
-                            <div className="h-px bg-neutral-100 w-full"></div>
-
-                            <div className="space-y-3">
-                                <label className="text-xs font-bold text-neutral-800 block uppercase tracking-wide">Attributes</label>
+                            {!preview || !onSelectNode ? null : localContent === (nodeData.content || '') && localAttributes === nodeData.attributes
+                              ? <NextEvent key={nodeData.id} node={nodeData} preview={preview} select={onSelectNode}/>
+                              : <p className="text-xs text-neutral-500">Save changes to suggest the next event.</p>}
+                            <details className="space-y-3">
+                                <summary className="cursor-pointer text-xs font-semibold text-neutral-600">Attributes · {nodeData.motifSource || 'Manual'}</summary>
                                 
                                 {availableAttributes.map(attr => {
                                     const isActive = attr === activeAttribute;
@@ -335,7 +336,7 @@ export const GraphInspector: React.FC<GraphInspectorProps> = ({
                                         </div>
                                     );
                                 })}
-                            </div>
+                            </details>
 
                             <div className="pt-2 flex gap-2">
                                 {onDeleteNode && (

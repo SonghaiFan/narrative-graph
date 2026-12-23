@@ -48,28 +48,11 @@ export const buildSystemInstruction = (gridRows: number, gridCols: number, useSe
         : "MODE: CREATIVE FICTION. Generate a coherent fictional story based on the prompt."
     }
 
-    CRITICAL GOAL: AVOID LINEAR PARALLEL LINES. YOU MUST CREATE INTERACTIONS.
-    - A "Linear" graph has tracks that never interact. THIS IS BAD.
-    - A "Complex" graph has Branching (one node connects to multiple tracks) and Merging (multiple tracks converge to one node). THIS IS GOOD.
-    - To create connections, nodes at time T and T+1 must share values in their attributes (specifically Entities or Topics).
-
-    STRICT ATTRIBUTE CONSTRAINTS:
-    1. 'Entity' and 'Topic':
-       - Map 'Entity' or 'Topic' to the Track axis (Rows 0 to ${gridRows - 1}).
-       - MAXIMUM ${gridRows} unique values for 'Entity'.
-       - MAXIMUM ${gridRows} unique values for 'Topic'.
-       - REUSE these values frequently.
-    
-    ${
-      useSearch
-        ? `2. 'Time Period' (COMPULSORY for Real News):
-       - You MUST include a 'Time Period' attribute for every node.
-       - Divide the timeline into exactly ${gridCols} distinct periods (e.g., "Jan 2024", "Feb 2024", "Mar 2024" OR "2020", "2021", "2022").
-       - All nodes in column 0 MUST have the 1st period value.
-       - All nodes in column 1 MUST have the 2nd period value.
-       - And so on, up to column ${gridCols - 1}.`
-        : ""
-    }
+    Use the literal keys "Entity" and "Topic" in all languages. Use the input language for their values.
+    Map topics to tracks. Adjacent events link when they share an Entity, so keep recurring names consistent.
+    ${useSearch
+      ? "Include only documented events. Never invent a connection, date, motive or participant to fill the grid. Linear timelines and unused tracks are valid. Use a Time Period value for each occupied column."
+      : "Where natural, develop parallel plot lines that branch and rejoin through recurring characters."}
 
     GRID CONSTRAINTS:
     - Columns (Time): Strictly 0 to ${gridCols - 1}.
@@ -86,7 +69,7 @@ export const buildSystemInstruction = (gridRows: number, gridCols: number, useSe
        }
     
     2. TRACK BINNING (Rows):
-       - Identify exactly ${gridRows} primary themes/entities (Track 0 to ${
+       - Identify up to ${gridRows} primary themes/entities (Track 0 to ${
     gridRows - 1
   }).
        - Assign events to these tracks.
@@ -103,7 +86,7 @@ export const buildSystemInstruction = (gridRows: number, gridCols: number, useSe
            ? "- Include 'Time Period' and 'Date' attributes (use real dates found via search)."
            : ""
        }
-        - multiple values for 'Entity' is allowed and encouraged to create links.
+        - Include multiple Entity values only for actual participants.
        
     
     Output strictly compliant JSON and nothing else, in exactly this shape:
@@ -248,6 +231,8 @@ export const generateGraphFromPrompt = async (
   const text: string | undefined = message?.content;
   if (!text) throw new Error("No response from AI");
 
+  if (useSearch && !extractSources(message).some(s=>/^https?:\/\//i.test(s.uri)))
+    throw new Error("No supporting links found. Try a more specific search.");
   const nodes = toNodes(extractJson(text) as { nodes?: AIResponseNode[] }, useSearch);
   return {
     nodes: extract ? verifyExtract(nodes, userPrompt) : nodes,
