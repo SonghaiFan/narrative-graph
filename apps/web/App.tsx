@@ -29,7 +29,7 @@ import redRidingHood from '../../examples/little-red-riding-hood.json';
 
 const AppContent: React.FC = () => {
   const {
-    gridConfig,
+    graph, gridConfig,
     adjustGrid,
     addMotifToGraph,
     moveNode,
@@ -41,7 +41,8 @@ const AppContent: React.FC = () => {
     canRedo
   } = useGraphContext();
 
-  const [flow, setFlow] = useState<Flow>('start');
+  const [flow, setFlow] = useState<Flow>(()=>graph.nodes.length ? null : 'start');
+  const [toolsOpen,setToolsOpen] = useState(false);
   const [pane, setPane] = useState('Graph');
   const [viewMode, setViewMode] = useState<'grid' | 'dag' | 'cola'>('grid');
 
@@ -163,7 +164,7 @@ const AppContent: React.FC = () => {
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
     >
-      <div className="ttng-app flex flex-col h-screen w-full bg-neutral-50 text-neutral-900 font-sans overflow-hidden">
+      <div data-tools={toolsOpen} className="ttng-app flex flex-col h-screen w-full bg-neutral-50 text-neutral-900 font-sans overflow-hidden">
 
         {/* Header */}
         <header className="ttng-header bg-white border-b border-neutral-200 flex items-center justify-between z-30 shrink-0">
@@ -176,8 +177,8 @@ const AppContent: React.FC = () => {
           </div>
 
           <nav className="flow-nav" aria-label="Narrative tools">
-            <button onClick={()=>setFlow('read')}>Text → Graph</button>
-            <button onClick={()=>setFlow('write')}>Graph → Text</button>
+            <button onClick={()=>setFlow('read')}>New graph</button>
+            <button onClick={()=>setFlow('write')}>Write from graph</button>
           </nav>
           <div className="flow-tools flex items-center gap-3">
             {/* Undo / Redo */}
@@ -200,6 +201,8 @@ const AppContent: React.FC = () => {
               </button>
             </div>
 
+            <button className="ttng-tools-toggle" aria-expanded={toolsOpen} onClick={()=>{setToolsOpen(!toolsOpen);setPane('Graph');if (toolsOpen) setViewMode('grid');}}>{toolsOpen?'Hide tools':'Tools'}</button>
+            {toolsOpen && <>
             {/* View Toggle */}
             <div className="flex bg-neutral-100 p-1 rounded-lg border border-neutral-200">
               <button
@@ -244,6 +247,7 @@ const AppContent: React.FC = () => {
               </div>
             </div>
 
+            </>}
             {/* Frank's signature signs off at the right end of the header. */}
             <span role="img" aria-label="Frank" className="block h-5 w-12 bg-neutral-400" style={{ mask: 'url(/brand/frank-signature.svg) center / contain no-repeat', WebkitMask: 'url(/brand/frank-signature.svg) center / contain no-repeat' }} />
           </div>
@@ -251,7 +255,7 @@ const AppContent: React.FC = () => {
 
         {/* Main Content Area */}
         <nav className="flow-panes" aria-label="Editor panels">
-          {['Settings', 'Graph', 'Events'].map(name => <button key={name} aria-pressed={pane===name} onClick={()=>setPane(name)}>{name}</button>)}
+          {['Graph', 'Events', 'Settings'].map(name => <button key={name} aria-pressed={pane===name} onClick={()=>setPane(name)}>{name}</button>)}
         </nav>
         <div className="flow-workspace flex-1 flex overflow-hidden" data-pane={pane}>
           {/* Left: Track Panel */}
@@ -261,6 +265,7 @@ const AppContent: React.FC = () => {
           <div className="flex-1 flex flex-col min-w-0 bg-neutral-100/50">
             {viewMode === 'grid' ? (
               <NarrativeGrid
+                toolsOpen={toolsOpen}
                 hoverCell={hoverCell}
                 draggedMotif={draggedMotif}
                 draggedNode={draggedNode}
@@ -273,11 +278,11 @@ const AppContent: React.FC = () => {
           </div>
 
           {/* Right: Story Sidebar */}
-          <StorySidebar onWrite={()=>setFlow('write')} />
+          <StorySidebar />
         </div>
 
         {/* Bottom: Motif Panel */}
-        <MotifPanel />
+        {toolsOpen && <MotifPanel />}
 
         <NarrativeFlow flow={flow} change={next=>{setFlow(next); if (!next) setPane('Graph');}} loadExample={loadExample} importFile={importFile} />
 

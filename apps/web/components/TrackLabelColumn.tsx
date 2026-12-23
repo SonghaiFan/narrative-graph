@@ -39,7 +39,7 @@ const TrackLabelRow: React.FC<RowProps> = ({ id, index, label, onRename, onHide,
                 zIndex: isDragging ? 50 : undefined,
                 position: 'relative',
             }}
-            className={`group flex items-center pl-2 pr-6 ${isDragging ? 'opacity-80' : ''}`}
+            className={`ttng-row group flex items-center pl-2 pr-6 ${isDragging ? 'opacity-80' : ''}`}
         >
             <div className={`flex items-center gap-0.5 mr-1 transition-opacity ${isDragging ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'}`}>
                 <div
@@ -71,6 +71,7 @@ const TrackLabelRow: React.FC<RowProps> = ({ id, index, label, onRename, onHide,
             </div>
             <input
                 type="text"
+                title={label}
                 value={label}
                 onChange={(e) => onRename(index, e.target.value)}
                 placeholder={`Track ${index + 1}`}

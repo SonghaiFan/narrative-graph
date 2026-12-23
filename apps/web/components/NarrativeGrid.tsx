@@ -27,6 +27,7 @@ import { TrackLabelColumn } from "./TrackLabelColumn";
 import { Eye } from "lucide-react";
 
 interface NarrativeGridProps {
+  toolsOpen: boolean;
   hoverCell: { t: number; h: number } | null;
   draggedMotif: Motif | null;
   draggedNode: NarrativeNode | null;
@@ -57,6 +58,7 @@ const DroppableCell: React.FC<{
 
 export const NarrativeGrid: React.FC<NarrativeGridProps> = ({
   hoverCell,
+  toolsOpen,
   draggedMotif,
   draggedNode,
 }) => {
@@ -115,10 +117,11 @@ export const NarrativeGrid: React.FC<NarrativeGridProps> = ({
       })
     );
 
+    if (!toolsOpen) return Math.min(146, Math.max(86, maxWidth+26));
     // Add padding: pl-2 (8px) + pr-6 (24px) + the track controls (about 72px) + some extra buffer
     const padding = 8 + 24 + 72 + 16;
     return Math.max(maxWidth + padding, LABEL_WIDTH); // Ensure minimum width
-  }, [visibleRowLabels]);
+  }, [visibleRowLabels,toolsOpen]);
 
   const updateViewportOffset = useCallback(() => {
     if (graphCardRef.current) {
@@ -144,7 +147,7 @@ export const NarrativeGrid: React.FC<NarrativeGridProps> = ({
         clearTimeout(timer);
       };
     }
-  }, [updateViewportOffset, gridConfig.rows, gridConfig.cols]);
+  }, [updateViewportOffset, gridConfig.rows, gridConfig.cols, toolsOpen]);
 
   // Deselect if item removed
   useEffect(() => {
@@ -287,11 +290,12 @@ export const NarrativeGrid: React.FC<NarrativeGridProps> = ({
         setSelectedEdgeId(null);
       }}
     >
+      {!toolsOpen && <p className="graph-tip">{visibleNodes.length ? 'Select an event to edit or continue the story.' : 'Click a dot to add your first event.'}</p>}
       <div ref={scrollContainerRef} className="flex-1 overflow-auto relative">
         <div className="min-h-full min-w-fit px-12 pb-12 pt-16 flex flex-col items-center justify-center bg-neutral-50/50">
           <div id="narrative-export-root" className="flex flex-col items-center p-4">
             {/* Legend Bar */}
-            <div className="mb-6 flex items-center gap-6 bg-white/80 backdrop-blur-sm border border-neutral-200 rounded-full shadow-sm px-6 py-2 z-50">
+            <div className="ttng-legend mb-6 flex items-center gap-6 bg-white/80 backdrop-blur-sm border border-neutral-200 rounded-full shadow-sm px-6 py-2 z-50">
               <div className="text-[10px] font-bold text-neutral-500 uppercase tracking-[0.2em] mr-2">
                 Legend
               </div>
