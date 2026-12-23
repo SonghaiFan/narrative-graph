@@ -80,7 +80,7 @@ const ChapterCard: React.FC<ChapterCardProps> = ({
     );
 };
 
-export const StorySidebar: React.FC = () => {
+export const StorySidebar: React.FC<{onWrite: () => void}> = ({onWrite}) => {
     const { graph, activeAttribute } = useGraphContext();
     
     const timeline = useMemo(() => {
@@ -105,9 +105,10 @@ export const StorySidebar: React.FC = () => {
             <div className="px-6 py-5 border-b border-neutral-200 bg-white">
                 <div className="flex items-center gap-2 mb-1">
                     <BookOpen className="w-4 h-4 text-neutral-800" />
-                    <span className="text-xs font-bold text-neutral-500 uppercase tracking-widest">Story View</span>
+                    <span className="text-xs font-bold text-neutral-500 uppercase tracking-widest">Events in time order</span>
                 </div>
                 <h2 className="font-serif text-2xl font-bold text-neutral-900">Narrative Arc</h2>
+                {graph.nodes.length > 0 && <button onClick={onWrite} className="mt-2 text-xs font-semibold text-neutral-600 hover:text-black">Write from this graph →</button>}
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 bg-neutral-50/50 scrollbar-thin scrollbar-thumb-neutral-200">

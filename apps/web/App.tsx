@@ -17,27 +17,23 @@ import { StorySidebar } from './components/StorySidebar';
 import { TrackPanel } from './components/TrackPanel';
 import { NarrativeNode, Motif } from './types';
 import { CELL_WIDTH, CELL_HEIGHT } from './constants';
-import { Columns, Rows, Plus, Minus, Sparkles, Undo, Redo } from 'lucide-react';
+import { Columns, Rows, Plus, Minus, Undo, Redo } from 'lucide-react';
 import { EdgeLayer } from './components/GraphVisual';
 import { NarrativeNodeItem } from './components/NarrativeNodeItem';
-import { AIGeneratorModal } from './components/AIGeneratorModal';
+import { NarrativeFlow, type Flow } from './components/NarrativeFlow';
 import { DAGView } from './components/DAGView';
 import { ForceView } from './components/ForceView';
 import { GraphProvider, useGraphContext } from './context/GraphContext';
-import { generateGraphFromPrompt } from './services/ai';
 import { parseGraphFile } from './utils/graphFile';
 import redRidingHood from '../../examples/little-red-riding-hood.json';
 
 const AppContent: React.FC = () => {
   const {
-    graph,
     gridConfig,
     adjustGrid,
     addMotifToGraph,
     moveNode,
     setGraphData,
-    availableAttributes,
-    activeAttribute,
     deleteNode,
     undo,
     redo,
@@ -45,13 +41,14 @@ const AppContent: React.FC = () => {
     canRedo
   } = useGraphContext();
 
-  const [isAIModalOpen, setIsAIModalOpen] = useState(false);
-  const [isGeneratingAI, setIsGeneratingAI] = useState(false);
+  const [flow, setFlow] = useState<Flow>('start');
+  const [pane, setPane] = useState('Graph');
   const [viewMode, setViewMode] = useState<'grid' | 'dag' | 'cola'>('grid');
 
   // Keyboard Shortcuts
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (flow || (e.target instanceof HTMLElement && e.target.matches('input, textarea, [contenteditable]'))) return;
       // Undo: Meta+Z (Mac) or Ctrl+Z (Windows)
       // Redo: Meta+Shift+Z or Ctrl+Shift+Z
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
@@ -65,7 +62,7 @@ const AppContent: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [undo, redo, canUndo, canRedo]);
+  }, [flow, undo, redo, canUndo, canRedo]);
 
   // --- DnD State ---
   // DnD state remains in App/UI layer as it's transient
@@ -113,35 +110,16 @@ const AppContent: React.FC = () => {
     setHoverCell(null);
   };
 
-  const handleAIGenerate = async (prompt: string, useSearch: boolean, apiKey: string | null, model: string) => {
-    setIsGeneratingAI(true);
-    try {
-      const { nodes, sources, recommendedRows, recommendedCols } = await generateGraphFromPrompt(
-        prompt,
-        availableAttributes,
-        gridConfig.rows,
-        gridConfig.cols,
-        useSearch,
-        apiKey,
-        model
-      );
-
-      // Adjust grid if needed
-      const newRows = Math.max(gridConfig.rows, recommendedRows);
-      const newCols = Math.max(gridConfig.cols, recommendedCols);
-
-      // This could be optimized to batch updates
-      if (newRows > gridConfig.rows) adjustGrid('rows', newRows - gridConfig.rows);
-      if (newCols > gridConfig.cols) adjustGrid('cols', newCols - gridConfig.cols);
-
-      setGraphData(nodes, sources);
-      setIsAIModalOpen(false);
-    } catch (e: any) {
-      console.error(e);
-      alert(`Failed to generate graph: ${e.message || e}.`);
-    } finally {
-      setIsGeneratingAI(false);
-    }
+  const loadExample = () => {
+    const parsed = parseGraphFile(redRidingHood);
+    if (parsed) setGraphData(parsed.nodes, parsed.sources, parsed.structure);
+    setPane('Graph');
+  };
+  const importFile = async (file: File) => {
+    const parsed = parseGraphFile(JSON.parse(await file.text()));
+    if (!parsed?.nodes.length || parsed.nodes.some(n => !n?.id || !n.attributes || !Number.isInteger(n.time) || !Number.isInteger(n.track))) throw new Error('Invalid graph');
+    setGraphData(parsed.nodes, parsed.sources, parsed.structure);
+    setPane('Graph');
   };
 
   const dragOverlayData = useMemo(() => {
@@ -185,20 +163,23 @@ const AppContent: React.FC = () => {
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
     >
-      <div className="flex flex-col h-screen w-full bg-neutral-50 text-neutral-900 font-sans overflow-hidden">
+      <div className="ttng-app flex flex-col h-screen w-full bg-neutral-50 text-neutral-900 font-sans overflow-hidden">
 
         {/* Header */}
-        <header className="h-16 bg-white border-b border-neutral-200 px-6 flex items-center justify-between shadow-sm z-30 shrink-0">
+        <header className="ttng-header bg-white border-b border-neutral-200 flex items-center justify-between z-30 shrink-0">
           <div className="flex items-center gap-3">
             {/* The tt·ng wordmark: the shared crossbar is a track, the dot a story beat. */}
             <h1 className="m-0 leading-none">
               <img src="/brand/ttng-wordmark.svg" alt="ttng" className="block h-9 w-auto" />
             </h1>
-            <p className="border-l border-neutral-200 pl-3 text-[10px] text-neutral-400 uppercase tracking-widest font-medium">Time-Track Narrative Graph</p>
+            <p className="hidden xl:block border-l border-neutral-200 pl-3 text-[10px] text-neutral-400 uppercase tracking-widest font-medium">Time-Track Narrative Graph</p>
           </div>
 
-          <div className="flex items-center gap-6">
-
+          <nav className="flow-nav" aria-label="Narrative tools">
+            <button onClick={()=>setFlow('read')}>Text → Graph</button>
+            <button onClick={()=>setFlow('write')}>Graph → Text</button>
+          </nav>
+          <div className="flow-tools flex items-center gap-3">
             {/* Undo / Redo */}
             <div className="flex bg-neutral-100 p-1 rounded-lg border border-neutral-200 gap-0.5">
               <button
@@ -218,17 +199,6 @@ const AppContent: React.FC = () => {
                 <Redo className="w-3.5 h-3.5" />
               </button>
             </div>
-
-            {/* AI Button */}
-            <button
-              onClick={() => setIsAIModalOpen(true)}
-              className="flex items-center gap-2 px-3 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg shadow-sm  transition-all font-medium text-xs animate-in fade-in"
-            >
-              <Sparkles className="w-3.5 h-3.5 fill-white/20" />
-              AI Generate
-            </button>
-
-            <div className="w-px h-6 bg-neutral-100"></div>
 
             {/* View Toggle */}
             <div className="flex bg-neutral-100 p-1 rounded-lg border border-neutral-200">
@@ -280,22 +250,12 @@ const AppContent: React.FC = () => {
         </header>
 
         {/* Main Content Area */}
-        <div className="flex-1 flex overflow-hidden">
+        <nav className="flow-panes" aria-label="Editor panels">
+          {['Settings', 'Graph', 'Events'].map(name => <button key={name} aria-pressed={pane===name} onClick={()=>setPane(name)}>{name}</button>)}
+        </nav>
+        <div className="flow-workspace flex-1 flex overflow-hidden" data-pane={pane}>
           {/* Left: Track Panel */}
-          <TrackPanel onLoadExample={() => {
-            const parsed = parseGraphFile(redRidingHood);
-            if (parsed) setGraphData(parsed.nodes, parsed.sources, parsed.structure);
-          }} onImport={(file) => {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-              try {
-                const parsed = parseGraphFile(JSON.parse(e.target?.result as string));
-                if (parsed) setGraphData(parsed.nodes, parsed.sources, parsed.structure);
-                else alert("Invalid file");
-              } catch (err) { alert("Invalid file"); }
-            };
-            reader.readAsText(file);
-          }} />
+          <TrackPanel onLoadExample={loadExample} onImport={file => void importFile(file).catch(()=>alert("Invalid graph file"))} />
 
           {/* Center: Grid Workspace */}
           <div className="flex-1 flex flex-col min-w-0 bg-neutral-100/50">
@@ -313,19 +273,13 @@ const AppContent: React.FC = () => {
           </div>
 
           {/* Right: Story Sidebar */}
-          <StorySidebar />
+          <StorySidebar onWrite={()=>setFlow('write')} />
         </div>
 
         {/* Bottom: Motif Panel */}
         <MotifPanel />
 
-        {/* AI Modal */}
-        <AIGeneratorModal
-          isOpen={isAIModalOpen}
-          onClose={() => setIsAIModalOpen(false)}
-          onGenerate={handleAIGenerate}
-          isGenerating={isGeneratingAI}
-        />
+        <NarrativeFlow flow={flow} change={next=>{setFlow(next); if (!next) setPane('Graph');}} loadExample={loadExample} importFile={importFile} />
 
         {/* Drag Overlay */}
         <DragOverlay dropAnimation={null} zIndex={100}>

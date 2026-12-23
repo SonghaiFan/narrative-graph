@@ -28,3 +28,13 @@ npm run build
 ## Files
 
 The **JSON** button downloads `narrative_graph.json` and **Import** reads it back; [../../schema/graph-file.schema.json](../../schema/graph-file.schema.json) describes the file. Edges are not saved, because the editor derives them from the nodes ([utils/computeEdges.ts](utils/computeEdges.ts)). To write the chapters of an exported graph, see `python -m ttng_story` in [../../python/README.md](../../python/README.md).
+
+## Two ways to start
+
+**Text → Graph** extracts events from a passage of up to 12,000 characters. Each extracted event must match a passage in the original. Creative fiction and news search remain separate options.
+
+**Graph → Text** accepts a TTNG JSON file, the built-in example or the current graph. It first groups event text by time locally. Generate text sends the graph to the selected provider for a prose draft. Compare it against the events before copying or downloading it. Drafts live in the current tab until reload. Use as source brings the draft back to Text → Graph.
+
+The writer groups events by time, keeping parallel events together. Short graphs normally take one call. Longer graphs split into up to five sections by length, branching and convergence. Each call gets the graph layout, the requested events, incoming parent events and up to two preceding paragraph excerpts. The hosted service counts each model call against its daily quota. Personal OpenRouter models must support structured JSON output.
+
+After editing the graph, **Update draft** preserves matching paragraphs and rewrites changed columns and directly connected columns. **Rewrite all** starts over. Keep one paragraph per occupied time column, separated by blank lines. If the paragraph count no longer matches, only a full rewrite is offered. The writer checks the reported event IDs and time order and retries a malformed section once. Review factual accuracy with **Compare with graph events**.
