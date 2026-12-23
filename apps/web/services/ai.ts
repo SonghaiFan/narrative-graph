@@ -36,7 +36,7 @@ Each sentence describes a concrete event with named participants. Return prose o
 ${search
     ? `Use web search. Find a sequence of documented milestones across different dates, not a static profile.
 For a person, follow one identity across their career. Do not mix namesakes. Include collaborators, institutions and projects where documented.
-Aim for 6–10 distinct milestones when supported. Write earliest first, one event per sentence, with its date at the start.
+Aim for 6–10 distinct milestones when supported. Write earliest first, one event per line with its date at the start. Separate milestones with a newline. No bullets, headings, or summary.
 Use consistent names for verified aliases. State simultaneity explicitly only when documented. Never invent links, dates or events to fill gaps.`
     : `Develop the premise into a complete fictional story with a beginning, turning point and resolution. Use recurring characters and intersecting threads over ${Math.min(cols, 8)} beats. Aim for 6–10 sentences.`}`;
 }
