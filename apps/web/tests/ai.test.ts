@@ -140,7 +140,7 @@ describe('generateGraphFromPrompt', () => {
     const [first,second] = send.mock.calls.map(([,init])=>JSON.parse(String(init.body)));
     expect(!!first.plugins).toBe(search);
     expect(first.response_format).toBeUndefined();
-    expect(second).toEqual(buildRequestBody(result.sourceText,3,5,'m'));
+    expect(second).toEqual(buildRequestBody(result.sourceText,3,5,'m',search));
   });
 
   it.each([['', 'k', /API key/], ['   ', 'k', /API key/], ['k', '', /model/]] as const)(

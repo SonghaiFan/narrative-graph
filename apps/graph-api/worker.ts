@@ -1,7 +1,7 @@
 import { suggestionFormat, suggestionPrompt, checkSuggestion } from '../web/services/suggest';
 import { narrate, writingInstructions, proseFormat } from '../web/services/narration';
 import { DurableObject } from 'cloudflare:workers';
-import { buildSystemInstruction, responseSchema, toNodes, prepareInstruction, verifyExtract } from '../web/services/ai';
+import { buildSystemInstruction, responseSchema, extractGraph, prepareInstruction } from '../web/services/ai';
 
 const origin = 'https://narrative-graph.songhai.site';
 const headers = {
@@ -122,13 +122,13 @@ export default {
       const sourceText = extract ? prompt : await complete(prepareInstruction(search,cols),prompt,search);
       if (!extract && !(await quota.take())) return fail(429,'Daily limit reached. Try tomorrow or use your own OpenRouter key.');
       const minNodes = 1, maxNodes = Math.min(18,rows*cols);
-      const schema = responseSchema(rows,cols);
+      const schema = responseSchema(rows,cols,search);
       Object.assign(schema.properties.nodes,{minItems:minNodes,maxItems:maxNodes});
-      const text = await complete(buildSystemInstruction(rows,cols),sourceText,false,{name:'narrative_graph',strict:true,schema});
-      const nodes = verifyExtract(toNodes(JSON.parse(text),false),sourceText);
-      if (nodes.length < minNodes || nodes.length > maxNodes || nodes.some(n => !n.content.trim() || n.track < 0 || n.track >= rows || n.time < 0 || n.time >= cols))
+      const text = await complete(buildSystemInstruction(rows,cols,search),sourceText,false,{name:'narrative_graph',strict:true,schema});
+      const nodes = extractGraph(JSON.parse(text),sourceText,search);
+      if (nodes.length < minNodes || nodes.length > maxNodes || nodes.some(n => !n.content.trim() || n.track < 0 || n.track >= rows || n.time < 0 || n.time >= (search ? maxNodes : cols)))
         return fail(502, 'The graph did not fit the grid. Try again.');
-      return Response.json({ sourceText, nodes, sources: [...sources.values()], recommendedRows: rows, recommendedCols: cols }, { headers });
+      return Response.json({ sourceText, nodes, sources: [...sources.values()], recommendedRows: rows, recommendedCols: Math.max(cols, ...nodes.map(n => n.time + 1)) }, { headers });
     } catch (error) {
       if (error instanceof Response) return error;
       if (writing) return fail(502, 'Could not verify the draft against the graph. Please retry.');
