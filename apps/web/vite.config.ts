@@ -10,7 +10,7 @@ export default defineConfig(() => {
         fs: { allow: ['../..'] }, // the sample graphs in examples/ sit above this folder
       },
       plugins: [react()],
-      // No API key is built into the bundle. The AI generator asks the user for their own OpenRouter key.
+      // No API key is built into the bundle.
       resolve: {
         alias: {
           '@': path.resolve(__dirname, '.'),

@@ -95,6 +95,21 @@ describe('toNodes', () => {
 });
 
 describe('generateGraphFromPrompt', () => {
+  it('sends only graph inputs to the hosted endpoint without credentials', async () => {
+    const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ nodes: [{ time: 0 }] }));
+    await generateGraphFromPrompt('test', [], 3, 5, true, null, 'ignored', fetchImpl);
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(url).toBe('https://narrative-api.songhai.site/generate');
+    expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
+    expect(JSON.parse(String(init.body))).toEqual({prompt: 'test', rows: 3, cols: 5, search: true});
+  });
+
+  it('reports hosted quota errors without falling back to another provider', async () => {
+    const fetchImpl = vi.fn(async () => Response.json({error: 'Daily limit reached'}, {status: 429}));
+    await expect(generateGraphFromPrompt('p', [], 3, 5, false, null, undefined, fetchImpl)).rejects.toThrow('Daily limit reached');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   it('sends one request to OpenRouter with the key and returns the graph', async () => {
     const fetchImpl = reply({ content: GRAPH });
     const result = await generateGraphFromPrompt('p', [], 3, 5, false, '  sk-or-1  ', 'vendor/model', fetchImpl);

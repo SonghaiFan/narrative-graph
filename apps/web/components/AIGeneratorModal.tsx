@@ -6,7 +6,7 @@ import { DEFAULT_MODEL, SUGGESTED_MODELS } from '../services/ai';
 interface AIGeneratorModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onGenerate: (prompt: string, useSearch: boolean, apiKey: string, model: string) => Promise<void>;
+  onGenerate: (prompt: string, useSearch: boolean, apiKey: string | null, model: string) => Promise<void>;
   isGenerating: boolean;
 }
 
@@ -18,6 +18,8 @@ export const AIGeneratorModal: React.FC<AIGeneratorModalProps> = ({
 }) => {
   const [prompt, setPrompt] = useState('');
   const [useSearch, setUseSearch] = useState(true);
+  const hosted = window.location.origin === 'https://narrative-graph.songhai.site';
+  const [personal, setPersonal] = useState(!hosted);
   const [apiKey, setApiKey] = useState(loadApiKey);
   const [model, setModel] = useState(() => loadModel() || DEFAULT_MODEL);
 
@@ -33,7 +35,7 @@ export const AIGeneratorModal: React.FC<AIGeneratorModalProps> = ({
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-neutral-900/40 backdrop-blur-sm animate-in fade-in duration-200">
       <div 
-        className="bg-white rounded-xl shadow-2xl border border-neutral-200 w-[600px] max-w-[90vw] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200"
+        className="bg-white rounded-xl shadow-2xl border border-neutral-200 w-[600px] max-w-[90vw] max-h-[94dvh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -44,7 +46,7 @@ export const AIGeneratorModal: React.FC<AIGeneratorModalProps> = ({
             </div>
             <div>
                 <h2 className="text-lg font-bold text-neutral-800">AI Graph Generator</h2>
-                <p className="text-xs text-neutral-500">Powered by OpenRouter</p>
+                <p className="text-xs text-neutral-500">{personal ? 'Powered by OpenRouter' : 'OpenAI · No API key needed'}</p>
             </div>
           </div>
           <button 
@@ -56,7 +58,7 @@ export const AIGeneratorModal: React.FC<AIGeneratorModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-6">
+        <div className="p-6 overflow-y-auto">
           
           {/* Mode Switcher */}
           <div className="flex bg-neutral-100 p-1 rounded-lg mb-6">
@@ -96,6 +98,7 @@ export const AIGeneratorModal: React.FC<AIGeneratorModalProps> = ({
                 Prompt
             </label>
             <textarea
+              maxLength={personal ? undefined : 2000}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder={useSearch 
@@ -106,6 +109,11 @@ export const AIGeneratorModal: React.FC<AIGeneratorModalProps> = ({
             />
           </div>
 
+          {hosted && <label className="mt-4 flex items-center gap-2 text-xs text-neutral-600">
+            <input type="checkbox" checked={personal} onChange={e => setPersonal(e.target.checked)} />
+            Use my own OpenRouter key
+          </label>}
+          {personal && <>
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <label className="block text-xs font-bold text-neutral-500 uppercase tracking-wide">
@@ -143,6 +151,8 @@ export const AIGeneratorModal: React.FC<AIGeneratorModalProps> = ({
             Any model id from openrouter.ai/models. The key stays in this browser tab and goes only to OpenRouter.
           </p>
 
+          </>}
+
           <div className="mt-4 bg-blue-50 text-blue-800 text-xs p-3 rounded border border-blue-100 flex items-start gap-2">
             <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
             <p>
@@ -163,8 +173,8 @@ export const AIGeneratorModal: React.FC<AIGeneratorModalProps> = ({
             Cancel
           </button>
           <button 
-            onClick={() => onGenerate(prompt, useSearch, apiKey, model)}
-            disabled={!prompt.trim() || !apiKey.trim() || !model.trim() || isGenerating}
+            onClick={() => onGenerate(prompt, useSearch, personal ? apiKey : null, model)}
+            disabled={!prompt.trim() || (personal && (!apiKey.trim() || !model.trim())) || isGenerating}
             className="flex items-center gap-2 px-6 py-2 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-lg shadow-md  disabled:opacity-50 disabled:cursor-not-allowed transition-all"
           >
             {isGenerating ? (

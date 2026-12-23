@@ -100,7 +100,7 @@ export const buildSystemInstruction = (gridRows: number, gridCols: number, useSe
     {"nodes": [{"time": 0, "track": 0, "content": "...", "attributes": [{"key": "Entity", "values": ["..."]}]}]}
   `;
 
-const responseSchema = (gridRows: number, gridCols: number) => ({
+export const responseSchema = (gridRows: number, gridCols: number) => ({
   type: "object",
   additionalProperties: false,
   required: ["nodes"],
@@ -191,10 +191,22 @@ export const generateGraphFromPrompt = async (
   gridRows: number,
   gridCols: number,
   useSearch: boolean,
-  apiKey: string,
+  apiKey: string | null,
   model: string = DEFAULT_MODEL,
   fetchImpl: typeof fetch = fetch
 ): Promise<GenerateResult> => {
+  // Only an explicit hosted selection can use the shared quota.
+  if (apiKey === null) {
+    const response = await fetchImpl("https://narrative-api.songhai.site/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: userPrompt, rows: gridRows, cols: gridCols, search: useSearch }),
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result?.nodes?.length)
+      throw new Error(result?.error || "Hosted generation is unavailable. Try again later.");
+    return result;
+  }
   const key = apiKey.trim();
   if (!key) throw new Error("Enter an OpenRouter API key to generate a graph.");
   const modelId = model.trim();
