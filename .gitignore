@@ -27,3 +27,4 @@ python/logs/
 
 # Local inspection and screenshot artifacts
 /output/
+.wrangler/

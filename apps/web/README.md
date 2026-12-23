@@ -9,7 +9,9 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-The AI Generate dialog works through [OpenRouter](https://openrouter.ai), so one key reaches many models. Type your own OpenRouter API key and a model id (`vendor/model`, any id on openrouter.ai/models; a few are suggested). The key stays in the browser tab (session storage) and is sent only to OpenRouter; the model id is remembered across visits. Nothing is read from `.env` and nothing is built into the bundle. "Real News" mode turns on OpenRouter's web search and shows the pages it cited as sources; "Creative Fiction" does not.
+On [Narrative Graph](https://narrative-graph.songhai.site), AI Generate uses a hosted OpenAI model by default. Real News searches the web and returns sources. Creative Fiction skips search. The Worker in `apps/graph-api` accepts only the prompt, grid size and mode. It limits generation to three requests per minute per IP and 50 per UTC day across the site. Store `OPENAI_API_KEY` as a Worker secret.
+
+For local development or other models, use your own [OpenRouter](https://openrouter.ai) key. The tab keeps it in session storage and sends it only to OpenRouter. The browser remembers your model ID across visits.
 
 ## Tracks
 

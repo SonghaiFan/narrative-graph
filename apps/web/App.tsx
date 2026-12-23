@@ -113,7 +113,7 @@ const AppContent: React.FC = () => {
     setHoverCell(null);
   };
 
-  const handleAIGenerate = async (prompt: string, useSearch: boolean, apiKey: string, model: string) => {
+  const handleAIGenerate = async (prompt: string, useSearch: boolean, apiKey: string | null, model: string) => {
     setIsGeneratingAI(true);
     try {
       const { nodes, sources, recommendedRows, recommendedCols } = await generateGraphFromPrompt(
@@ -138,7 +138,7 @@ const AppContent: React.FC = () => {
       setIsAIModalOpen(false);
     } catch (e: any) {
       console.error(e);
-      alert(`Failed to generate graph: ${e.message || e}. Please check your API key or try a different prompt.`);
+      alert(`Failed to generate graph: ${e.message || e}.`);
     } finally {
       setIsGeneratingAI(false);
     }
