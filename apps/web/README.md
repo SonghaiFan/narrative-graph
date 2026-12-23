@@ -9,7 +9,7 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-On [Narrative Graph](https://narrative-graph.songhai.site), AI Generate uses a hosted OpenAI model by default. Real News searches the web and returns sources. Creative Fiction skips search. The Worker in `apps/graph-api` accepts only the prompt, grid size and mode. It limits generation to three requests per minute per IP and 50 per UTC day across the site. Store `OPENAI_API_KEY` as a Worker secret.
+On [Narrative Graph](https://narrative-graph.songhai.site), generation uses a hosted OpenAI model by default. Research a topic searches the web and returns sources. Start with an idea creates fiction without search. The Worker in `apps/graph-api` handles graph generation, contextual suggestions and draft writing. It limits generation to three requests per minute per IP and 50 per UTC day across the site. Store `OPENAI_API_KEY` as a Worker secret.
 
 For local development or other models, use your own [OpenRouter](https://openrouter.ai) key. The tab keeps it in session storage and sends it only to OpenRouter. The browser remembers your model ID across visits.
 
@@ -33,8 +33,15 @@ The **JSON** button downloads `narrative_graph.json` and **Import** reads it bac
 
 **Text → Graph** extracts events from a passage of up to 12,000 characters. Each extracted event must match a passage in the original. Creative fiction and news search remain separate options.
 
-**Graph → Text** accepts a TTNG JSON file, the built-in example or the current graph. It first groups event text by time locally. Generate text sends the graph to the selected provider for a prose draft. Compare it against the events before copying or downloading it. Drafts live in the current tab until reload. Use as source brings the draft back to Text → Graph.
+**Graph → Text** accepts a TTNG JSON file, the built-in example or the current graph. It first groups event text by time locally. Generate text sends the graph to the selected provider for a prose draft. Compare it against the events before copying or downloading it. The graph, inputs and draft survive reloads in the same tab when session storage is available. Export a copy before closing the tab. Use as source brings the draft back to Text → Graph.
 
 The writer groups events by time, keeping parallel events together. Short graphs normally take one call. Longer graphs split into up to five sections by length, branching and convergence. Each call gets the graph layout, the requested events, incoming parent events and up to two preceding paragraph excerpts. The hosted service counts each model call against its daily quota. Personal OpenRouter models must support structured JSON output.
 
 After editing the graph, **Update draft** preserves matching paragraphs and rewrites changed columns and directly connected columns. **Rewrite all** starts over. Keep one paragraph per occupied time column, separated by blank lines. If the paragraph count no longer matches, only a full rewrite is offered. The writer checks the reported event IDs and time order and retries a malformed section once. Review factual accuracy with **Compare with graph events**.
+
+
+### Next event
+
+Select a node in Grid. Continue adds one event, Branch adds a parallel thread and Merge joins the nearest compatible thread at the same time. Dashed links preview the current linking rule. Choose Add to apply the proposal in a single undo step. Manual mode works without a model. The highlighted action is computed locally.
+
+An AI request sends the direction, the parent and nearby event text and the proposed attributes. From source can also send the original passage and only accepts literal excerpts. A simple next sentence can be found locally. News search requires source links, which should be checked before accepting. Fiction allows invented events. Imported files default to manual mode unless they contain sources. Use the mode selector to switch explicitly.
