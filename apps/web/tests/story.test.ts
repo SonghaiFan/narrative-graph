@@ -24,7 +24,7 @@ it('sends only the graph to the hosted writer and keeps the response editable', 
   expect(JSON.parse(String(init.body))).toEqual(storyInput(graph));
 });
 it('extracts supplied text without creative generation or web search', async () => {
-  const body = buildRequestBody('A story.',3,5,false,'example',true);
+  const body = buildRequestBody('A story.',3,5,'example');
   expect(body.messages[0].content).toContain('SOURCE TEXT');
   expect(body.messages[0].content).not.toContain('CREATIVE FICTION');
   expect(body).not.toHaveProperty('plugins');

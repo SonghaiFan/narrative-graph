@@ -28,6 +28,8 @@ import { Eye } from "lucide-react";
 
 interface NarrativeGridProps {
   toolsOpen: boolean;
+  selectedNodeId: string | null;
+  setSelectedNodeId: (id:string|null)=>void;
   hoverCell: { t: number; h: number } | null;
   draggedMotif: Motif | null;
   draggedNode: NarrativeNode | null;
@@ -58,7 +60,7 @@ const DroppableCell: React.FC<{
 
 export const NarrativeGrid: React.FC<NarrativeGridProps> = ({
   hoverCell,
-  toolsOpen,
+  toolsOpen, selectedNodeId, setSelectedNodeId,
   draggedMotif,
   draggedNode,
 }) => {
@@ -82,7 +84,6 @@ export const NarrativeGrid: React.FC<NarrativeGridProps> = ({
   } = useGraphContext();
 
   const [proposal, setProposal] = useState<Proposal|null>(null);
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
 

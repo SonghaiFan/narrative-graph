@@ -1,7 +1,7 @@
 import { suggestionFormat, suggestionPrompt, checkSuggestion } from '../web/services/suggest';
 import { narrate, writingInstructions, proseFormat } from '../web/services/narration';
 import { DurableObject } from 'cloudflare:workers';
-import { buildSystemInstruction, responseSchema, toNodes } from '../web/services/ai';
+import { buildSystemInstruction, responseSchema, toNodes, prepareInstruction, verifyExtract } from '../web/services/ai';
 
 const origin = 'https://narrative-graph.songhai.site';
 const headers = {
@@ -82,48 +82,53 @@ export default {
         });
         return Response.json({ text }, { headers });
       }
-      const minNodes = extract || search ? 1 : Math.min(5, cols);
-      const maxNodes = Math.min(18, rows * cols);
-      const schema = responseSchema(rows ?? 1, cols ?? 1, extract);
-      Object.assign(schema.properties.nodes, { minItems: minNodes, maxItems: maxNodes });
-      const response = await fetch('https://api.openai.com/v1/responses', {
-        method: 'POST', signal: AbortSignal.timeout(90000),
-        headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'gpt-4.1-mini', store: false, max_output_tokens: 5000,
-            instructions: suggesting ? suggestionPrompt(mode) : buildSystemInstruction(rows, cols, search, extract) +
-              (extract || search ? '' : `\nProduce a complete sequence of ${minNodes} to ${maxNodes} events spread across the timeline, one per occupied cell. Keep URLs out of the JSON. Write all node content in the user's language.`),
-            input: suggesting ? JSON.stringify(context) : prompt,
-            text: { format: suggesting ? {type:'json_schema', ...suggestionFormat} : { type: 'json_schema', name: 'narrative_graph', strict: true, schema } },
-            ...(search ? { tools: [{ type: 'web_search', search_context_size: 'low' }], tool_choice: 'required',
-              max_tool_calls: 1, include: ['web_search_call.action.sources'] } : {}),
-        }),
-      });
-      if (!response.ok) return fail(502, 'Generation service unavailable. Please retry.');
-      const data = await response.json();
-      if (data.status !== 'completed') return fail(502, 'Try a narrower topic or a smaller graph.');
-      const parts = data.output.flatMap(item => item.content ?? []);
-      const text = parts.find(part => part.type === 'output_text')?.text;
-      if (!text?.trim()) return fail(502, 'No draft returned. Try again.');
       const sources = new Map();
-      if (search) {
-        for (const source of [...parts.flatMap(p => p.annotations ?? []), ...data.output.flatMap(item => item.action?.sources ?? [])]) {
-          if (/^https?:\/\//i.test(source.url) && !sources.has(source.url))
-            sources.set(source.url, { title: source.title || source.url, uri: source.url });
+      async function complete(instructions: string, input: string, web: boolean, format?: object) {
+        request.signal.throwIfAborted();
+        const response = await fetch('https://api.openai.com/v1/responses', {
+          method:'POST', signal:AbortSignal.timeout(90000),
+          headers:{Authorization:`Bearer ${env.OPENAI_API_KEY}`, 'Content-Type':'application/json'},
+          body:JSON.stringify({
+            model:'gpt-4.1-mini',store:false,max_output_tokens:format ? 5000 : 1600,
+            instructions,input,
+            ...(format && {text:{format:{type:'json_schema',...format}}}),
+            ...(web && {tools:[{type:'web_search',search_context_size:'low'}],tool_choice:'required',
+              max_tool_calls:1,include:['web_search_call.action.sources']}),
+          }),
+        });
+        if (!response.ok) throw fail(502, 'Generation service unavailable. Please retry.');
+        const data = await response.json();
+        if (data.status !== 'completed') throw fail(502, 'Try a narrower topic or a shorter passage.');
+        const parts = data.output.flatMap(item => item.content ?? []);
+        const text = parts.filter(p=>p.type==='output_text').map(p=>p.text).join('\n').trim();
+        if (!text) throw fail(502,'No text returned. Try again.');
+        if (web) {
+          for (const source of [...parts.flatMap(p => p.annotations ?? []), ...data.output.flatMap(item => item.action?.sources ?? [])]) {
+            if (/^https?:\/\//i.test(source.url) && !sources.has(source.url))
+              sources.set(source.url, { title: source.title || source.url, uri: source.url });
+          }
+          if (!sources.size) throw fail(502,'No web sources found. Try a more specific news topic.');
         }
-        if (!sources.size) return fail(502, 'No web sources found. Try a more specific news topic.');
+        return text;
       }
       if (suggesting) {
+        const text = await complete(suggestionPrompt(mode), JSON.stringify(context), search, suggestionFormat);
         const citations = [...sources.values()];
         try {
           const proposed = checkSuggestion(JSON.parse(text).events, context.slots.length, mode, context.source, citations);
           return Response.json({events:proposed, sources:citations}, {headers});
         } catch { return fail(422, 'No supported event found. Try another direction or add it manually.'); }
       }
-      const nodes = toNodes(JSON.parse(text), search);
+      const sourceText = extract ? prompt : await complete(prepareInstruction(search,cols),prompt,search);
+      if (!extract && !(await quota.take())) return fail(429,'Daily limit reached. Try tomorrow or use your own OpenRouter key.');
+      const minNodes = 1, maxNodes = Math.min(18,rows*cols);
+      const schema = responseSchema(rows,cols);
+      Object.assign(schema.properties.nodes,{minItems:minNodes,maxItems:maxNodes});
+      const text = await complete(buildSystemInstruction(rows,cols),sourceText,false,{name:'narrative_graph',strict:true,schema});
+      const nodes = verifyExtract(toNodes(JSON.parse(text),false),sourceText);
       if (nodes.length < minNodes || nodes.length > maxNodes || nodes.some(n => !n.content.trim() || n.track < 0 || n.track >= rows || n.time < 0 || n.time >= cols))
         return fail(502, 'The graph did not fit the grid. Try again.');
-      return Response.json({ nodes, sources: [...sources.values()], recommendedRows: rows, recommendedCols: cols }, { headers });
+      return Response.json({ sourceText, nodes, sources: [...sources.values()], recommendedRows: rows, recommendedCols: cols }, { headers });
     } catch (error) {
       if (error instanceof Response) return error;
       if (writing) return fail(502, 'Could not verify the draft against the graph. Please retry.');

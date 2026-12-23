@@ -29,7 +29,7 @@ import redRidingHood from '../../examples/little-red-riding-hood.json';
 
 const AppContent: React.FC = () => {
   const {
-    graph, gridConfig,
+    graph, gridConfig, sourceText,
     adjustGrid,
     addMotifToGraph,
     moveNode,
@@ -42,6 +42,8 @@ const AppContent: React.FC = () => {
   } = useGraphContext();
 
   const [flow, setFlow] = useState<Flow>(()=>graph.nodes.length ? null : 'start');
+  const [lastEvent,rememberEvent] = useState<string|null>(null);
+  const [selection,select] = useState<string|null>(null);
   const [toolsOpen,setToolsOpen] = useState(false);
   const [pane, setPane] = useState('Graph');
   const [viewMode, setViewMode] = useState<'grid' | 'dag' | 'cola'>('grid');
@@ -255,7 +257,7 @@ const AppContent: React.FC = () => {
 
         {/* Main Content Area */}
         <nav className="flow-panes" aria-label="Editor panels">
-          {['Graph', 'Events', 'Settings'].map(name => <button key={name} aria-pressed={pane===name} onClick={()=>setPane(name)}>{name}</button>)}
+          {['Graph', 'Events', 'Settings'].map(name => <button key={name} aria-pressed={pane===name} onClick={()=>{if (name!=='Graph') {if (selection) rememberEvent(selection);select(null);}setPane(name);}}>{name==='Events' && sourceText ? 'Text' : name}</button>)}
         </nav>
         <div className="flow-workspace flex-1 flex overflow-hidden" data-pane={pane}>
           {/* Left: Track Panel */}
@@ -265,6 +267,8 @@ const AppContent: React.FC = () => {
           <div className="flex-1 flex flex-col min-w-0 bg-neutral-100/50">
             {viewMode === 'grid' ? (
               <NarrativeGrid
+                selectedNodeId={selection}
+                setSelectedNodeId={select}
                 toolsOpen={toolsOpen}
                 hoverCell={hoverCell}
                 draggedMotif={draggedMotif}
@@ -278,7 +282,7 @@ const AppContent: React.FC = () => {
           </div>
 
           {/* Right: Story Sidebar */}
-          <StorySidebar />
+          <StorySidebar selected={pane==='Events' ? lastEvent : selection} select={id=>{setViewMode('grid');setPane('Graph');select(id);}}/>
         </div>
 
         {/* Bottom: Motif Panel */}

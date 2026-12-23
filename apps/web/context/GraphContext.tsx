@@ -36,6 +36,7 @@ interface GraphContextType {
     // Actions
     origin: Origin;
     sourceText: string;
+    quotes: Record<string,string>;
     setGraphData: (nodes: NarrativeNode[], sources?: Source[], structure?: Structure, origin?: Origin, sourceText?: string) => void;
     appendEvents: (nodes: NarrativeNode[], sources: Source[]) => void;
     addMotifToGraph: (motif: Motif, startT: number, startH: number) => void;
@@ -75,6 +76,7 @@ const GraphContext = createContext<GraphContextType | undefined>(undefined);
 interface AppState {
     origin: Origin;
     sourceText: string;
+    quotes: Record<string,string>;
     graph: NarrativeGraph;
     gridCols: number;
     availableAttributes: string[];
@@ -86,7 +88,7 @@ interface AppState {
 }
 
 const INITIAL_STATE: AppState = {
-    origin: 'manual', sourceText: '',
+    origin: 'manual', sourceText: '', quotes:{},
     graph: { nodes: [], edges: [], sources: [] },
     gridCols: DEFAULT_COLS_COUNT,
     availableAttributes: DEFAULT_ATTRIBUTES,
@@ -268,7 +270,8 @@ export const GraphProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             linkingPredicate: structure?.predicate ?? DEFAULT_LINK_PREDICATE,
             hiddenLabels: [],
             gridCols: Math.max(maxTime + 1, DEFAULT_COLS_COUNT),
-            origin, sourceText, graph: { nodes, edges: [], sources }
+            origin, sourceText, quotes:sourceText ? Object.fromEntries(nodes.map(n=>[n.id,n.content?.trim() ?? ''])) : {},
+            graph: { nodes, edges: [], sources }
         });
     };
 
@@ -639,7 +642,7 @@ export const GraphProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const clearGraph = () => {
         pushState({
-            origin: 'manual', sourceText: '',
+            origin: 'manual', sourceText: '', quotes:{},
             graph: { nodes: [], edges: [], sources: [] },
             hiddenLabels: [],
             rowLabelMap: {
@@ -661,7 +664,7 @@ export const GraphProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         <GraphContext.Provider value={{
             graph, gridConfig, availableAttributes, activeAttribute, linkingAttribute, linkingPredicate,
             rowLabelMap, hiddenLabels, visibleRowLabels,
-            origin: present.origin, sourceText: present.sourceText, appendEvents, setGraphData, addMotifToGraph, addManualNode, moveNode, updateNode, deleteNode,
+            origin: present.origin, sourceText: present.sourceText, quotes:present.quotes ?? {}, appendEvents, setGraphData, addMotifToGraph, addManualNode, moveNode, updateNode, deleteNode,
             setActiveAttribute, setLinkingAttribute, setLinkingPredicate, addAttribute, deleteAttribute,
             updateRowLabel, reorderTracks, toggleTrackVisibility, createTrack, deleteTrack,
             adjustGrid, clearGraph,

@@ -1,4 +1,5 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useRef, useMemo, useState, useEffect } from 'react';
+import { matchPassages } from '../utils/passages';
 import { NarrativeNode } from '../types';
 import { BookOpen, ChevronLeft, ChevronRight, Hash, ExternalLink, Globe } from 'lucide-react';
 import { useGraphContext } from '../context/GraphContext';
@@ -80,8 +81,14 @@ const ChapterCard: React.FC<ChapterCardProps> = ({
     );
 };
 
-export const StorySidebar: React.FC = () => {
-    const { graph, activeAttribute } = useGraphContext();
+export function StorySidebar({selected,select}:{selected:string|null;select:(id:string)=>void}) {
+    const { graph, activeAttribute, sourceText, quotes, origin } = useGraphContext();
+    const [showSource,setShowSource] = useState(true);
+    const sourcePanel = useRef<HTMLDivElement>(null);
+    const passages = useMemo(()=>matchPassages(sourceText,graph.nodes,quotes),[sourceText,graph.nodes,quotes]);
+    useEffect(()=>{
+        if (selected && showSource) sourcePanel.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+    },[selected,showSource]);
     
     const timeline = useMemo(() => {
         const groups = new Map<number, NarrativeNode[]>();
@@ -102,8 +109,20 @@ export const StorySidebar: React.FC = () => {
 
     return (
         <div className="w-72 min-[1400px]:w-96 bg-white border-l border-neutral-200 h-full flex flex-col shadow-xl z-20 shrink-0">
-            <h2 className="px-6 py-4 border-b border-neutral-200 font-semibold text-sm">Events in time order</h2>
-            <div className="flex-1 overflow-y-auto p-6 bg-neutral-50/50 scrollbar-thin scrollbar-thumb-neutral-200">
+            <div className="px-5 py-4 border-b border-neutral-200 flex items-center justify-between">
+              <h2 className="font-semibold text-sm">{sourceText && showSource ?
+                (origin==='news'?'Research summary':origin==='fiction'?'Generated story':'Original text') : 'Events in time order'}</h2>
+              {sourceText && <button className="text-xs underline" onClick={()=>setShowSource(!showSource)}>{showSource?'Events':'Show text'}</button>}
+            </div>
+            {sourceText && showSource ? <div ref={sourcePanel} className="flex-1 overflow-y-auto p-5">
+              <p className="text-xs text-neutral-500 mb-4">Select an underlined passage to edit its event. The original stays intact.</p>
+              <div className="story-source">{passages.map((p,i)=>p.node ?
+                <button key={i} disabled={p.node.track<0} aria-pressed={selected===p.node.id}
+                  title={p.node.label} className={p.node.content?.trim()===p.text?'':'edited'}
+                  onClick={()=>select(p.node!.id)}>{p.text}</button> : p.text)}</div>
+              {graph.nodes.filter(n=>!passages.some(p=>p.node?.id===n.id)).map(n=>
+                <button key={n.id} disabled={n.track<0} className="mt-4 block text-left text-sm underline" onClick={()=>select(n.id)}>{n.label} · {n.content || 'New event'}</button>)}
+            </div> : <div className="flex-1 overflow-y-auto p-6 bg-neutral-50/50 scrollbar-thin scrollbar-thumb-neutral-200">
                 {timeline.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center text-center p-4 opacity-60">
                         <BookOpen className="w-12 h-12 text-neutral-300 mb-4" />
@@ -128,7 +147,7 @@ export const StorySidebar: React.FC = () => {
                         </div>
                     </div>
                 )}
-            </div>
+            </div>}
 
             {graph.sources && graph.sources.length > 0 && (
                 <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-200 text-xs">

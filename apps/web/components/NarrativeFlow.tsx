@@ -6,12 +6,11 @@ import { plan, reusable, timeline } from '../services/narration';
 import { assembleText, storyInput, writeStory } from '../services/story';
 import { loadApiKey, saveApiKey, loadModel, saveModel } from '../utils/apiKey';
 import { remember, restore } from '../utils/session';
-import { inferIntent, resolveMode, restoreComposer, type Composer, type Intent } from '../utils/compose';
+import { resolveMode, restoreComposer, type Composer } from '../utils/compose';
 import './narrative-flow.css';
 
 export type Flow = 'start' | 'read' | 'write' | null;
 const premise = 'Two strangers each hold half of the same map.';
-const modes = {fiction:'Fiction', source:'Extract'};
 const hosted = location.origin === 'https://narrative-graph.songhai.site';
 
 function Illustration({ reverse }: { reverse: boolean }) {
@@ -93,7 +92,7 @@ export function NarrativeFlow({ flow, change, loadExample, importFile }: {
           mode === 'news', token, model, fetch, mode === 'source', controller.signal);
         if (controller.signal.aborted) return;
         if (!result.nodes.length) throw new Error('No events found. Add a passage with specific actions.');
-        setGraphData(result.nodes, result.sources, { organising: 'Topic', linking: 'Entity' }, mode, mode==='source' ? input : '');
+        setGraphData(result.nodes, result.sources, { organising: 'Topic', linking: 'Entity' }, mode, result.sourceText);
         setComposer({input:'',choice:null});
         go(null);
       } else {
@@ -125,20 +124,14 @@ export function NarrativeFlow({ flow, change, loadExample, importFile }: {
     onCancel={e => {e.preventDefault(); go(null);}}>
     {flow && !writing ? <>
       <div className="flow-mast"><img src="/brand/ttng-wordmark.svg" alt="ttng"/></div>
-      <h2 id="flow-title" tabIndex={-1}>Turn one sentence into a story graph.</h2>
+      <h2 id="flow-title" tabIndex={-1}>Turn words into a story graph.</h2>
       <div className="composer">
         <textarea id="flow-input" aria-label="Idea, passage or news topic" value={input} readOnly={busy}
-          onChange={e=>{setComposer({...composer,input:e.target.value,choice:e.target.value || composer.search ? choice : null});setError('');}}
+          onChange={e=>{setComposer({...composer,input:e.target.value,choice:e.target.value ? choice : null});setError('');}}
           onKeyDown={e=>{if ((e.metaKey || e.ctrlKey) && e.key==='Enter' && !e.nativeEvent.isComposing && !blocked) {e.preventDefault();void generate();}}}
-          placeholder={mode==='news'?'What news topic should we research?':mode==='source'?'Paste the original text…':'Describe an idea or paste an existing story…'}/>
+          placeholder={mode==='news'?'What news topic should we research?':mode==='source'?'Paste the original text…':'Type one sentence or paste a story…'}/>
         <div className="compose-actions">
           <div className="intent-controls">
-            {!composer.search && <select aria-label="Story mode" disabled={busy} value={choice ?? 'auto'}
-              onChange={e=>{setComposer({...composer,choice:e.target.value==='auto' ? null : e.target.value as Intent});setError('');}}>
-              <option value="auto">Auto · {modes[inferIntent(input)]}</option>
-              <option value="fiction">Create fiction</option>
-              <option value="source">Use original text</option>
-            </select>}
             <button type="button" className="news-toggle" aria-label="Search news" aria-pressed={!!composer.search}
               disabled={busy} onClick={()=>{setComposer({...composer,search:!composer.search});setError('');}}>
               <Globe/>{composer.search?'Search news ✓':'News'}
@@ -146,15 +139,19 @@ export function NarrativeFlow({ flow, change, loadExample, importFile }: {
           </div>
           {busy ? <button onClick={()=>{request.current?.abort();request.current=null;setBusy(false);}}>Cancel</button> :
           <button className="flow-primary" disabled={blocked} onClick={()=>generate()}>
-            {mode==='news'?'Search & map':mode==='source'?'Map text':'Create graph'} <ArrowRight/>
+            Generate graph <ArrowRight/>
           </button>}
         </div>
       </div>
-      <div className="compose-hint" role="status">{busy ? (mode==='news'?'Searching for sources…':'Building your graph…') :
+      <div className="compose-hint" role="status">{busy ? (mode==='news'?'Researching and mapping events…':mode==='source'?'Mapping events…':'Writing and mapping your story…') :
         input.length>limit ? `Shorten your input to ${limit.toLocaleString()} characters.` :
         mode==='news' ? 'Search the web for reported events and sources.' :
-        mode==='source' ? 'Only events quoted from your text will appear.' :
-        input.trim() ? 'AI will invent a complete story from your idea.' :
+        input.trim() ? <>
+          {mode==='source'?'Mapping your words.':'Expanding your idea into a story.'}{' '}
+          <button className="adjust-input" onClick={()=>setComposer({input,choice:mode==='source'?'fiction':'source'})}>
+            {mode==='source'?'Expand first':'Use exact text'}
+          </button>
+        </> :
         <button className="sample-prompt" onClick={()=>{setComposer({input:premise,choice:null});dialog.current?.querySelector('textarea')?.focus();}}>Try “{premise}”</button>}
       </div>
       {error && <p role="alert">{error}</p>}

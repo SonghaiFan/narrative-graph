@@ -10,10 +10,10 @@ const reply = (message: object, init: { ok?: boolean; status?: number } = {}) =>
     json: async () => ({ choices: [{ message }] }),
   } as unknown as Response));
 
-const GRAPH = JSON.stringify({ nodes: [{ time: 0, track: 1, content: 'Ana met Ben.', attributes: [{ key: 'Entity', values: ['Ana', 'Ben'] }] }] });
+const GRAPH = JSON.stringify({ nodes: [{ time: 0, track: 1, content: 'Ana met Ben.', attributes: [{ key: 'Entity', values: ['Ana', 'Ben'] }, {key:'Topic', values:['Meeting'] }] }] });
 
 describe('buildRequestBody', () => {
-  const body = buildRequestBody('a story', 3, 5, false, 'vendor/model');
+  const body = buildRequestBody('a story', 3, 5, 'vendor/model');
 
   it('names the model and carries the prompt as the user message', () => {
     expect(body.model).toBe('vendor/model');
@@ -23,8 +23,8 @@ describe('buildRequestBody', () => {
 
   it('puts the grid size and the JSON shape in the instructions', () => {
     const system = body.messages[0].content;
-    expect(system).toContain('5 (Time) x 3 (Track)');
-    expect(system).toContain('{"nodes": [{"time": 0');
+    expect(system).toContain('time from 0 to 4 and track from 0 to 2');
+    expect(system).toContain('SOURCE TEXT');
     expect(system).not.toMatch(/Google/i);
   });
 
@@ -34,11 +34,8 @@ describe('buildRequestBody', () => {
     expect(body.response_format.json_schema.schema.required).toEqual(['nodes']);
   });
 
-  it('turns web search on for real news only', () => {
+  it('never searches while extracting', () => {
     expect(body).not.toHaveProperty('plugins');
-    const search = buildRequestBody('p', 3, 5, true, 'm');
-    expect(search.plugins).toEqual([{ id: 'web' }]);
-    expect(search.messages[0].content).toContain('REAL NEWS');
   });
 });
 
@@ -96,7 +93,7 @@ describe('toNodes', () => {
 
 describe('generateGraphFromPrompt', () => {
   it('sends only graph inputs to the hosted endpoint without credentials', async () => {
-    const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ nodes: [{ time: 0 }] }));
+    const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ nodes:toNodes(JSON.parse(GRAPH),true),sourceText:'Ana met Ben.',sources:[{uri:'https://a.test',title:'A'}] }));
     await generateGraphFromPrompt('test', [], 3, 5, true, null, 'ignored', fetchImpl);
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe('https://narrative-api.songhai.site/generate');
@@ -110,9 +107,9 @@ describe('generateGraphFromPrompt', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('sends one request to OpenRouter with the key and returns the graph', async () => {
+  it('extracts supplied text in one OpenRouter call', async () => {
     const fetchImpl = reply({ content: GRAPH });
-    const result = await generateGraphFromPrompt('p', [], 3, 5, false, '  sk-or-1  ', 'vendor/model', fetchImpl);
+    const result = await generateGraphFromPrompt('Ana met Ben.', [], 3, 5, false, '  sk-or-1  ', 'vendor/model', fetchImpl,true);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(OPENROUTER_URL);
@@ -125,14 +122,25 @@ describe('generateGraphFromPrompt', () => {
 
   it('uses the default model when none is given', async () => {
     const fetchImpl = reply({ content: GRAPH });
-    await generateGraphFromPrompt('p', [], 3, 5, false, 'k', undefined, fetchImpl);
+    await generateGraphFromPrompt('Ana met Ben.', [], 3, 5, false, 'k', undefined, fetchImpl,true);
     expect(JSON.parse((fetchImpl.mock.calls[0] as any)[1].body).model).toBe(DEFAULT_MODEL);
   });
 
-  it('brings back the sources in real-news mode only', async () => {
-    const message = { content: GRAPH, annotations: [{ type: 'url_citation', url_citation: { url: 'https://a.test', title: 'A' } }] };
-    expect((await generateGraphFromPrompt('p', [], 3, 5, true, 'k', 'm', reply(message))).sources).toEqual([{ title: 'A', uri: 'https://a.test' }]);
-    expect((await generateGraphFromPrompt('p', [], 3, 5, false, 'k', 'm', reply(message))).sources).toEqual([]);
+  it.each([true,false])('prepares prose then extracts only from that prose (search %s)',async search=>{
+    const send = vi.fn(async (_url:string, init:RequestInit)=>{
+      const isGraph = !!JSON.parse(String(init.body)).response_format;
+      const message = isGraph ? {content:GRAPH} : {content:'Ana met Ben.', annotations:[{type:'url_citation',url_citation:{url:'https://a.test',title:'A'}}]};
+      return Response.json({choices:[{message}]});
+    });
+    const result = await generateGraphFromPrompt('idea',[],3,5,search,'key','m',send);
+    expect(result.sourceText).toBe('Ana met Ben.');
+    expect(result.nodes[0].content).toBe(result.sourceText);
+    expect(result.sources).toEqual(search ? [{title:'A',uri:'https://a.test'}] : []);
+    expect(send).toHaveBeenCalledTimes(2);
+    const [first,second] = send.mock.calls.map(([,init])=>JSON.parse(String(init.body)));
+    expect(!!first.plugins).toBe(search);
+    expect(first.response_format).toBeUndefined();
+    expect(second).toEqual(buildRequestBody(result.sourceText,3,5,'m'));
   });
 
   it.each([['', 'k', /API key/], ['   ', 'k', /API key/], ['k', '', /model/]] as const)(
