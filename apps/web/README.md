@@ -31,7 +31,7 @@ The **JSON** button downloads `narrative_graph.json` and **Import** reads it bac
 
 ## Two ways to start
 
-**New graph** accepts a one-sentence idea or an existing text. Multiline passages, three or more sentences and inputs over 260 characters default to Use original text. You can override the suggestion without retyping. Search news is always explicit. Press ⌘/Ctrl + Enter to submit. Tools reveals track controls, layouts, the legend and motif library.
+**New graph** accepts a one-sentence idea or an existing text. Auto checks introductory wording, line breaks, sentence count and length locally. The mode selector lets you override its choice. News turns on web search explicitly and restores your previous mode when switched off. Press ⌘/Ctrl + Enter to submit. Tools reveals track controls, layouts, the legend and motif library.
 
 **Write from graph** accepts a TTNG JSON file, the built-in example or the current graph. It first groups event text by time locally. Generate text sends the graph to the selected provider for a prose draft. Compare it against the events before copying or downloading it. The graph, inputs and draft survive reloads in the same tab when session storage is available. Export a copy before closing the tab. Use as source brings the draft back to New graph.
 

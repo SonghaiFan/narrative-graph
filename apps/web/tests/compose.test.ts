@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { inferIntent } from '../utils/compose';
+import { inferIntent, restoreComposer, resolveMode } from '../utils/compose';
 
 it('keeps a short premise in fiction, even when pasted', () => {
   expect(inferIntent('两位陌生人各持半张地图。')).toBe('fiction');
@@ -12,4 +12,18 @@ it('maps existing passages without inventing new events', () => {
 });
 it('never sends a topic to web search by inference', () => {
   expect(inferIntent('Search the news for the latest election results')).toBe('fiction');
+});
+
+it('uses explicit creative and source cues before length', () => {
+  expect(inferIntent('请帮我写一个故事。\n小林搭上渡船。\n船不见了。')).toBe('fiction');
+  expect(inferIntent('原文：船靠岸了。')).toBe('source');
+});
+it('restores a manual override after news search and supports old saved drafts', () => {
+  const draft = {input:'Two friends', choice:'source' as const};
+  expect(resolveMode({...draft,search:true})).toBe('news');
+  expect(resolveMode({...draft,search:false})).toBe('source');
+  const old = restoreComposer({input:'A topic',choice:'news'});
+  expect(resolveMode(old)).toBe('news');
+  expect(resolveMode({...old,search:false})).toBe('fiction');
+  expect(old.input).toBe('A topic');
 });
