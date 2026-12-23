@@ -5,6 +5,7 @@
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "narrative-api.songhai.site", "custom_domain": true }],
+  "vars": { "DISABLE_DAILY_QUOTA": "true" },
   "ratelimits": [{ "name": "LIMIT", "namespace_id": "17022", "simple": { "limit": 3, "period": 60 } }],
   "durable_objects": { "bindings": [{ "name": "QUOTA", "class_name": "DailyQuota" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DailyQuota"] }]
