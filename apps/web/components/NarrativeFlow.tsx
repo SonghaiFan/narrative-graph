@@ -1,17 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, X, Download, Copy, Upload, BookOpen, PencilLine } from 'lucide-react';
+import { ArrowRight, Globe, X, Download, Copy, Upload, BookOpen, PencilLine } from 'lucide-react';
 import { useGraphContext } from '../context/GraphContext';
 import { DEFAULT_MODEL, SUGGESTED_MODELS, generateGraphFromPrompt } from '../services/ai';
 import { plan, reusable, timeline } from '../services/narration';
 import { assembleText, storyInput, writeStory } from '../services/story';
 import { loadApiKey, saveApiKey, loadModel, saveModel } from '../utils/apiKey';
 import { remember, restore } from '../utils/session';
-import { inferIntent, type Intent } from '../utils/compose';
+import { inferIntent, resolveMode, restoreComposer, type Composer, type Intent } from '../utils/compose';
 import './narrative-flow.css';
 
 export type Flow = 'start' | 'read' | 'write' | null;
 const premise = 'Two strangers each hold half of the same map.';
-const modes = {fiction:'Create fiction', source:'Use original text', news:'Search news'};
+const modes = {fiction:'Fiction', source:'Extract'};
 const hosted = location.origin === 'https://narrative-graph.songhai.site';
 
 function Illustration({ reverse }: { reverse: boolean }) {
@@ -37,9 +37,9 @@ export function NarrativeFlow({ flow, change, loadExample, importFile }: {
   const {graph, gridConfig, setGraphData, availableAttributes} = useGraphContext();
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef<AbortController | null>(null);
-  const [composer,setComposer] = useState(()=>restore<{input:string; choice:Intent|null}>('compose',{input:'',choice:null}));
+  const [composer,setComposer] = useState<Composer>(()=>restoreComposer(restore('compose',{input:'',choice:null})));
   const {input,choice} = composer;
-  const mode = choice ?? inferIntent(input);
+  const mode = resolveMode(composer);
   useEffect(()=>remember('compose',composer),[composer]);
   const [draft, setDraft] = useState<{graph: string; text: string; generated?: boolean} | null>(()=>restore('draft',null));
   useEffect(()=>remember('draft', draft), [draft]);
@@ -128,14 +128,22 @@ export function NarrativeFlow({ flow, change, loadExample, importFile }: {
       <h2 id="flow-title" tabIndex={-1}>Turn one sentence into a story graph.</h2>
       <div className="composer">
         <textarea id="flow-input" aria-label="Idea, passage or news topic" value={input} readOnly={busy}
-          onChange={e=>{setComposer({input:e.target.value,choice:e.target.value ? choice : null});setError('');}}
+          onChange={e=>{setComposer({...composer,input:e.target.value,choice:e.target.value || composer.search ? choice : null});setError('');}}
           onKeyDown={e=>{if ((e.metaKey || e.ctrlKey) && e.key==='Enter' && !e.nativeEvent.isComposing && !blocked) {e.preventDefault();void generate();}}}
           placeholder={mode==='news'?'What news topic should we research?':mode==='source'?'Paste the original text…':'Describe an idea or paste an existing story…'}/>
         <div className="compose-actions">
-          <select aria-label="How to build the graph" disabled={busy} value={mode}
-            onChange={e=>{setComposer({input,choice:e.target.value as Intent});setError('');}}>
-            {(Object.keys(modes) as Intent[]).map(m=><option key={m} value={m}>{modes[m]}</option>)}
-          </select>
+          <div className="intent-controls">
+            {!composer.search && <select aria-label="Story mode" disabled={busy} value={choice ?? 'auto'}
+              onChange={e=>{setComposer({...composer,choice:e.target.value==='auto' ? null : e.target.value as Intent});setError('');}}>
+              <option value="auto">Auto · {modes[inferIntent(input)]}</option>
+              <option value="fiction">Create fiction</option>
+              <option value="source">Use original text</option>
+            </select>}
+            <button type="button" className="news-toggle" aria-label="Search news" aria-pressed={!!composer.search}
+              disabled={busy} onClick={()=>{setComposer({...composer,search:!composer.search});setError('');}}>
+              <Globe/>{composer.search?'Search news ✓':'News'}
+            </button>
+          </div>
           {busy ? <button onClick={()=>{request.current?.abort();request.current=null;setBusy(false);}}>Cancel</button> :
           <button className="flow-primary" disabled={blocked} onClick={()=>generate()}>
             {mode==='news'?'Search & map':mode==='source'?'Map text':'Create graph'} <ArrowRight/>
