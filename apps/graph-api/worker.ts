@@ -124,11 +124,28 @@ export default {
       const minNodes = 1, maxNodes = Math.min(18,rows*cols);
       const schema = responseSchema(rows,cols,search);
       Object.assign(schema.properties.nodes,{minItems:minNodes,maxItems:maxNodes});
-      const text = await complete(buildSystemInstruction(rows,cols,search),sourceText,false,{name:'narrative_graph',strict:true,schema});
-      const nodes = extractGraph(JSON.parse(text),sourceText,search);
-      if (nodes.length < minNodes || nodes.length > maxNodes || nodes.some(n => !n.content.trim() || n.track < 0 || n.track >= rows || n.time < 0 || n.time >= (search ? maxNodes : cols)))
+      // Web citations and typography can change when the model retypes a passage.
+      // Refer to whole milestones by index and recover the original text verbatim.
+      const passages = search ? sourceText.split(/\n+/).map(line => line.trim()).filter(Boolean) : [];
+      let instructions = buildSystemInstruction(rows,cols,search);
+      let input = sourceText;
+      if (passages.length > 1) {
+        const item = schema.properties.nodes.items;
+        item.required = item.required.map(key => key === 'content' ? 'passage' : key);
+        Reflect.deleteProperty(item.properties, 'content');
+        Object.assign(item.properties, {passage: {type:'integer', minimum:0, maximum:passages.length-1}});
+        instructions += '\nInput is an indexed list. Instead of copying content, return the integer passage index for each milestone. Use each index at most once. Skip non-event lines.';
+        input = JSON.stringify(passages.map((content, passage) => ({passage, content})));
+      }
+      const text = await complete(instructions,input,false,{name:'narrative_graph',strict:true,schema});
+      const parsed = JSON.parse(text);
+      if (passages.length > 1) {
+        for (const node of parsed.nodes) node.content = passages[node.passage];
+      }
+      const nodes = extractGraph(parsed,sourceText,search);
+      if (nodes.length < minNodes || nodes.length > maxNodes || nodes.some(n => !n.content.trim() || n.track < 0 || n.track >= (search ? maxNodes : rows) || n.time < 0 || n.time >= (search ? maxNodes : cols)))
         return fail(502, 'The graph did not fit the grid. Try again.');
-      return Response.json({ sourceText, nodes, sources: [...sources.values()], recommendedRows: rows, recommendedCols: Math.max(cols, ...nodes.map(n => n.time + 1)) }, { headers });
+      return Response.json({ sourceText, nodes, sources: [...sources.values()], recommendedRows: Math.max(rows, ...nodes.map(n => n.track + 1)), recommendedCols: Math.max(cols, ...nodes.map(n => n.time + 1)) }, { headers });
     } catch (error) {
       if (error instanceof Response) return error;
       if (writing) return fail(502, 'Could not verify the draft against the graph. Please retry.');
