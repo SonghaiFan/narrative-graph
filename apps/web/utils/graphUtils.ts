@@ -1,5 +1,8 @@
 import { NarrativeNode, NarrativeEdge } from "../types";
 
+export const edgeColor = (from: number, to: number) =>
+  Math.abs(from - to) > 1 ? "#a3a3a3" : "#000000";
+
 export interface CytoscapeEdge {
   data: {
     id: string;
@@ -7,6 +10,7 @@ export interface CytoscapeEdge {
     target: string;
     type: "explicit" | "implicit";
     subtype?: "same" | "cross";
+    stroke?: string;
   };
 }
 
@@ -58,7 +62,8 @@ export const computeCytoscapeEdges = (
     uId: string,
     vId: string,
     type: "explicit" | "implicit",
-    subtype?: "same" | "cross"
+    subtype?: "same" | "cross",
+    stroke?: string
   ) => {
     // For implicit edges, we use a unique ID including type so they always appear
     // For explicit edges (attribute), we use a shared ID
@@ -76,6 +81,7 @@ export const computeCytoscapeEdges = (
           target: vId,
           type,
           subtype,
+          stroke,
         },
       });
     }
@@ -92,7 +98,8 @@ export const computeCytoscapeEdges = (
         ? "same"
         : "cross";
 
-    addEdge(edge.sourceId, edge.targetId, "explicit", subtype);
+    const stroke = sTrack === undefined || tTrack === undefined ? "#000000" : edgeColor(sTrack, tTrack);
+    addEdge(edge.sourceId, edge.targetId, "explicit", subtype, stroke);
   });
 
   // 2. Track Connections: Connect nodes in the same track sequentially
