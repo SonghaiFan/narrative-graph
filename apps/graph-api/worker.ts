@@ -56,8 +56,8 @@ export default {
     if (!env.OPENAI_API_KEY) return fail(503, 'Hosted generation is unavailable.');
     if (!(await env.LIMIT.limit({ key: request.headers.get('CF-Connecting-IP') || 'unknown' })).success)
       return fail(429, 'Please wait a minute before generating again.');
-    const quota = env.QUOTA.getByName('global');
-    if (!writing && !(await quota.take()))
+    const takeQuota = () => env.DISABLE_DAILY_QUOTA === 'true' || env.QUOTA.getByName('global').take();
+    if (!writing && !(await takeQuota()))
       return fail(429, 'Daily limit reached. Try tomorrow or use your own OpenRouter key.');
 
     try {
@@ -65,7 +65,7 @@ export default {
         const input = {events: events.map((e,id) => ({...e,id})), links};
         const text = await narrate(input, keep, async context => {
           request.signal.throwIfAborted();
-          if (!(await quota.take())) throw fail(429, 'Daily limit reached. Try tomorrow or use your own OpenRouter key.');
+          if (!(await takeQuota())) throw fail(429, 'Daily limit reached. Try tomorrow or use your own OpenRouter key.');
           const response = await fetch('https://api.openai.com/v1/responses', {
             method: 'POST', signal: AbortSignal.timeout(90000),
             headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
@@ -120,7 +120,7 @@ export default {
         } catch { return fail(422, 'No supported event found. Try another direction or add it manually.'); }
       }
       const sourceText = extract ? prompt : await complete(prepareInstruction(search,cols),prompt,search);
-      if (!extract && !(await quota.take())) return fail(429,'Daily limit reached. Try tomorrow or use your own OpenRouter key.');
+      if (!extract && !(await takeQuota())) return fail(429,'Daily limit reached. Try tomorrow or use your own OpenRouter key.');
       const minNodes = 1, maxNodes = Math.min(18,rows*cols);
       const schema = responseSchema(rows,cols,search);
       Object.assign(schema.properties.nodes,{minItems:minNodes,maxItems:maxNodes});
