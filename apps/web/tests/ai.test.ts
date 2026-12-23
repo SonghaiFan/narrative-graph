@@ -1,7 +1,7 @@
 // AI graph generation through OpenRouter. No request leaves the test: fetch is a stand-in.
 import { describe, expect, it, vi } from 'vitest';
 import {
-  DEFAULT_MODEL, OPENROUTER_URL, SUGGESTED_MODELS, buildRequestBody, extractJson, extractSources, generateGraphFromPrompt, toNodes,
+  DEFAULT_MODEL, OPENROUTER_URL, SUGGESTED_MODELS, prepareInstruction, buildSystemInstruction, buildRequestBody, extractJson, extractSources, generateGraphFromPrompt, toNodes,
 } from '../services/ai';
 
 const reply = (message: object, init: { ok?: boolean; status?: number } = {}) =>
@@ -26,6 +26,19 @@ describe('buildRequestBody', () => {
     expect(system).toContain('time from 0 to 4 and track from 0 to 2');
     expect(system).toContain('SOURCE TEXT');
     expect(system).not.toMatch(/Google/i);
+  });
+
+  it('uses role-based entity discovery across search and supplied narratives', () => {
+    const research = prepareInstruction(true, 8);
+    expect(research).toContain('changes of state');
+    for (const search of [true, false]) {
+      const prompt = buildSystemInstruction(5, 8, search);
+      expect(research + prompt).not.toMatch(/researcher|career|publications|laboratories|Ada and Bo/i);
+      expect(prompt).toContain('without predefined categories');
+      expect(prompt).toContain('one-off and unnamed');
+      expect(prompt).toContain('Resolve aliases');
+      expect(prompt).toContain('only those');
+    }
   });
 
   it('asks for a strict JSON schema', () => {
