@@ -9,7 +9,7 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-On [Narrative Graph](https://narrative-graph.songhai.site), generation uses a hosted OpenAI model by default. Research a topic searches the web and returns sources. Start with an idea creates fiction without search. The Worker in `apps/graph-api` handles graph generation, contextual suggestions and draft writing. It limits generation to three requests per minute per IP and 50 per UTC day across the site. Store `OPENAI_API_KEY` as a Worker secret.
+On [Narrative Graph](https://narrative-graph.songhai.site), generation uses a hosted OpenAI model by default. Search news retrieves web sources. Create fiction builds a complete plot from a premise. The Worker in `apps/graph-api` handles graph generation, contextual suggestions and draft writing. It limits generation to three requests per minute per IP and 50 per UTC day across the site. Store `OPENAI_API_KEY` as a Worker secret.
 
 For local development or other models, use your own [OpenRouter](https://openrouter.ai) key. The tab keeps it in session storage and sends it only to OpenRouter. The browser remembers your model ID across visits.
 
@@ -31,9 +31,9 @@ The **JSON** button downloads `narrative_graph.json` and **Import** reads it bac
 
 ## Two ways to start
 
-**Text → Graph** extracts events from a passage of up to 12,000 characters. Each extracted event must match a passage in the original. Creative fiction and news search remain separate options.
+**New graph** accepts a one-sentence idea or an existing text. Multiline passages, three or more sentences and inputs over 260 characters default to Use original text. You can override the suggestion without retyping. Search news is always explicit. Press ⌘/Ctrl + Enter to submit. Tools reveals track controls, layouts, the legend and motif library.
 
-**Graph → Text** accepts a TTNG JSON file, the built-in example or the current graph. It first groups event text by time locally. Generate text sends the graph to the selected provider for a prose draft. Compare it against the events before copying or downloading it. The graph, inputs and draft survive reloads in the same tab when session storage is available. Export a copy before closing the tab. Use as source brings the draft back to Text → Graph.
+**Write from graph** accepts a TTNG JSON file, the built-in example or the current graph. It first groups event text by time locally. Generate text sends the graph to the selected provider for a prose draft. Compare it against the events before copying or downloading it. The graph, inputs and draft survive reloads in the same tab when session storage is available. Export a copy before closing the tab. Use as source brings the draft back to New graph.
 
 The writer groups events by time, keeping parallel events together. Short graphs normally take one call. Longer graphs split into up to five sections by length, branching and convergence. Each call gets the graph layout, the requested events, incoming parent events and up to two preceding paragraph excerpts. The hosted service counts each model call against its daily quota. Personal OpenRouter models must support structured JSON output.
 
