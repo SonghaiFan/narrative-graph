@@ -81,6 +81,14 @@ describe('toNodes', () => {
     expect(toNodes(JSON.parse(GRAPH), false)[0].motifSource).toBe('AI Creative');
   });
 
+  it('preserves all participants, teams and works across repeated attribute groups', () => {
+    const [node] = toNodes({ nodes: [{ time: 0, track: 0, content: 'Ana and Bo published Atlas at Acme.', attributes: [
+      {key:'Entity', values:['Ana', 'Bo']}, {key:'Topic', values:['Publishing']},
+      {key:'Entity', values:[' Bo ', 'Atlas', 'Acme', '']},
+    ] }] }, true);
+    expect(node.attributes).toEqual({ Entity:['Ana','Bo','Atlas','Acme'], Topic:['Publishing'] });
+  });
+
   it('also takes attributes already written as an object', () => {
     const nodes = toNodes({ nodes: [{ time: 1, track: 0, content: 'x', attributes: { Topic: ['Tax'] } }] }, false);
     expect(nodes[0].attributes).toEqual({ Topic: ['Tax'] });
