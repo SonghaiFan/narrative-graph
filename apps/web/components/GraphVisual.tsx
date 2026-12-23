@@ -1,4 +1,5 @@
 import React from 'react';
+import { edgeColor } from '../utils/graphUtils';
 import { CELL_WIDTH, CELL_HEIGHT, NODE_DIAMETER } from '../constants';
 
 // Re-defining interface locally if not in types.ts to keep component self-contained
@@ -71,22 +72,11 @@ export const EdgeLayer: React.FC<EdgeLayerProps> = ({
       className="pointer-events-none overflow-visible"
     >
       <defs>
-        {/* 
-            Markers: 
-            viewBox 0 0 12 10. 
-            Path creates a triangle 12px long, 10px wide.
-            refX="12" puts the attachment point at the tip. 
-            Fill is black (#000000) for the bold style.
-        */}
-        <marker id="edge-arrow-active" markerWidth="12" markerHeight="10" refX="12" refY="5" orient="auto" markerUnits="userSpaceOnUse">
-          <path d="M0,0 L0,10 L12,5 z" fill="#000000" />
-        </marker>
-        <marker id="edge-arrow-selected" markerWidth="12" markerHeight="10" refX="12" refY="5" orient="auto" markerUnits="userSpaceOnUse">
-          <path d="M0,0 L0,10 L12,5 z" fill="#3b82f6" />
-        </marker>
-        <marker id="edge-arrow-ghost" markerWidth="12" markerHeight="10" refX="12" refY="5" orient="auto" markerUnits="userSpaceOnUse">
-          <path d="M0,0 L0,10 L12,5 z" fill="#a3a3a3" />
-        </marker>
+        {['#000000', '#3b82f6', '#a3a3a3'].map(color => (
+          <marker key={color} id={`edge-arrow-${color.slice(1)}`} markerWidth="12" markerHeight="10" refX="12" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+            <path d="M0,0 L0,10 L12,5 z" fill={color} />
+          </marker>
+        ))}
       </defs>
 
       {edges.map((edge) => {
@@ -95,6 +85,7 @@ export const EdgeLayer: React.FC<EdgeLayerProps> = ({
 
         const isSelected = edge.isActive;
         const isGhost = edge.isGhost;
+        const stroke = isGhost ? "#a3a3a3" : isSelected ? "#3b82f6" : edgeColor(edge.source.y, edge.target.y);
 
         return (
           <g
@@ -116,20 +107,15 @@ export const EdgeLayer: React.FC<EdgeLayerProps> = ({
               />
             )}
 
-            {/* Visible Line: Thick black line */}
             <line
               x1={coords.x1}
               y1={coords.y1}
               x2={coords.x2}
               y2={coords.y2}
-              stroke={isGhost ? "#a3a3a3" : (isSelected ? "#3b82f6" : "#000000")}
+              stroke={stroke}
               strokeWidth={isGhost ? 2 : (isSelected ? 5 : 3)}
               strokeDasharray={isGhost ? "4 4" : (edge.subtype === 'cross' ? "6 4" : undefined)}
-              markerEnd={
-                isGhost
-                  ? "url(#edge-arrow-ghost)"
-                  : (isSelected ? "url(#edge-arrow-selected)" : "url(#edge-arrow-active)")
-              }
+              markerEnd={`url(#edge-arrow-${stroke.slice(1)})`}
               opacity={isGhost ? 0.5 : 1}
             />
           </g>

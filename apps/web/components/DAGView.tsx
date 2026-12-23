@@ -174,8 +174,8 @@ export const DAGView: React.FC = () => {
                     selector: 'edge[type="explicit"][subtype="same"]',
                     style: {
                         'width': 3,
-                        'line-color': '#000000', // Black
-                        'target-arrow-color': '#000000',
+                        'line-color': 'data(stroke)',
+                        'target-arrow-color': 'data(stroke)',
                         'target-arrow-shape': 'triangle',
                         'line-style': 'solid',
                         'curve-style': 'bezier',
@@ -186,8 +186,8 @@ export const DAGView: React.FC = () => {
                     selector: 'edge[type="explicit"][subtype="cross"]',
                     style: {
                         'width': 3,
-                        'line-color': '#000000', // Black
-                        'target-arrow-color': '#000000',
+                        'line-color': 'data(stroke)',
+                        'target-arrow-color': 'data(stroke)',
                         'target-arrow-shape': 'triangle',
                         'line-style': 'dashed',
                         'curve-style': 'bezier',
