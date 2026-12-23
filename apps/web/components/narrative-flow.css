@@ -97,7 +97,7 @@
 .composer:focus-within { border-color:#9caabc; box-shadow:0 4px 18px #3b547510; }
 .flow-panel .composer textarea { margin:0; padding:6px; font:400 17px/1.55 var(--roc-font-body); resize:none; height:clamp(106px,16vh,162px); background:none; border:none; outline:none; }
 .compose-actions { display:flex; align-items:center; justify-content:space-between; gap:6px; }
-.compose-actions select,.ttng-tools-toggle { font:500 13px/1.4 var(--roc-font-body); color:#494947; padding:9px 4px; background:transparent; cursor:pointer; }
+.ttng-tools-toggle { font:500 13px/1.4 var(--roc-font-body); color:#494947; padding:9px 4px; background:transparent; cursor:pointer; }
 .compose-hint,.provider { font-size:12px; color:#686862; margin-top:12px; }
 .provider summary { cursor:pointer; width:fit-content; }
 .flow-start .provider summary { margin:auto; }
@@ -109,7 +109,6 @@
 }
 @media(max-width:660px) {
   .flow-panel.flow-start { padding:12px 4px; }
-  .compose-actions select { font-size:12px; }
   .composer { padding:10px; }
   .flow-panel .flow-links button { font-size:12px; gap:4px; }
   .flow-links { gap:8px 14px; }
@@ -130,7 +129,7 @@
 
 .compose-actions { flex-wrap:wrap; }
 .intent-controls { display:flex; align-items:center; gap:6px; }
-.intent-controls select,.flow-panel .news-toggle { min-height:40px; padding:6px; border-radius:9px; background:#f5f5f2; }
+.flow-panel .news-toggle { min-height:40px; padding:6px; border-radius:9px; background:#f5f5f2; }
 .flow-panel .news-toggle { gap:4px; padding-inline:10px; }
 .flow-panel .news-toggle[aria-pressed=true] { background:#e5eff8; color:#205681; }
 .compose-actions > button { margin-left:auto; }
@@ -140,3 +139,10 @@
   .compose-actions .flow-primary { gap:4px; }
   .compose-actions .flow-primary svg { display:none; }
 }
+
+.flow-panel .adjust-input { font:inherit; text-decoration:underline; text-underline-offset:3px; }
+.story-source { white-space:pre-wrap; line-height:1.9; font-size:15px; overflow-wrap:anywhere; }
+.story-source button { display:inline; text-align:left; border-bottom:1px dotted #6f8eaa; }
+.story-source button:is([aria-pressed=true],:hover,:focus-visible) { background:#fbe8bc; border-radius:3px; }
+.story-source button.edited { border-bottom:2px solid #c67725; }
+.story-source button:disabled { opacity:.6; cursor:not-allowed; }

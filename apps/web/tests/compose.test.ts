@@ -27,3 +27,12 @@ it('restores a manual override after news search and supports old saved drafts',
   expect(resolveMode({...old,search:false})).toBe('fiction');
   expect(old.input).toBe('A topic');
 });
+
+import { matchPassages } from '../utils/passages';
+it('links original quotes after edits and keeps unmatched text and repeated phrases intact',()=>{
+  const nodes = ['a','b','c'].map(id=>({id,time:0,track:0,attributes:{},content:'Changed.'}));
+  const text = 'One. Two. One.';
+  const parts = matchPassages(text,nodes,{a:'One.',b:'One.',c:'Two.'});
+  expect(parts.map(p=>p.text).join('')).toBe(text);
+  expect(parts.flatMap(p=>p.node?[p.node.id]:[])).toEqual(['a','c','b']);
+});
