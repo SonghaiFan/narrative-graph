@@ -35,7 +35,8 @@ export function prepareInstruction(search: boolean, cols: number) {
 Each sentence describes a concrete event with named participants. Return prose only, no heading or analysis.
 ${search
     ? `Use web search. Find a sequence of documented milestones across different dates, not a static profile.
-For a person, follow one identity across their career. Do not mix namesakes. Include collaborators, institutions and projects where documented.
+For a person, follow one identity across their career. Do not mix namesakes. Look beyond job titles. Search for documented joint work, named collaborators, teams, institutions, projects, publications and products.
+For a researcher, include specific research contributions alongside career milestones. Name the people and works involved in each event when sources identify them. Never infer a collaboration from affiliation alone.
 Aim for 6–10 distinct milestones when supported. Write earliest first, one event per line with its date at the start. Separate milestones with a newline. No bullets, headings, or summary.
 Use consistent names for verified aliases. State simultaneity explicitly only when documented. Never invent links, dates or events to fill gaps.`
     : `Develop the premise into a complete fictional story with a beginning, turning point and resolution. Use recurring characters and intersecting threads over ${Math.min(cols, 8)} beats. Aim for 6–10 sentences.`}`;
@@ -48,13 +49,17 @@ export const buildSystemInstruction = (gridRows: number, gridCols: number, searc
     Do not paraphrase, translate, add attribution or change pronouns. A short passage may have only one event.
     Use integer time from 0 to ${gridCols-1} and track from 0 to ${gridRows-1}, at most one event per cell.
     Always use literal attribute keys "Entity" and "Topic". Only their values use the input language.
+    For each event, collect ALL distinct named entities involved, even those mentioned only once. Put them in one Entity values array.
+    Check the subject, co-participants, organizations, named teams or labs, named works, projects, products, awards and relevant locations. Include an explicitly named team and its parent organization separately.
+    For example, "Ada and Bo released Atlas at Acme" includes Ada, Bo, Atlas and Acme. Do not combine distinct entities into a composite name.
+    Exclude dates, generic job titles, broad themes and citation publishers. Do not add entities absent from the passage except to resolve references.
     Resolve pronouns to recurring names in Entity values. Use consecutive time columns with no gaps.
     Use at most ${gridRows} topics. Only link interactions supported by the source.
     Return JSON with nodes containing time, track, content and attributes as a list of {key,values}.
     ${search ? `Extract dated milestones in chronological passage order. Include the date in each quote.
     Set simultaneityQuote to an empty string unless the passage explicitly says the event happened simultaneously with the preceding event on another topic. In that case copy the exact words indicating simultaneity from content. Sharing a year or person is insufficient.
     Use one canonical Entity name for verified aliases and short forms throughout, preserving literal names in content. Never conflate namesakes.
-    Include recurring participants, organizations and projects as Entity values. Group related milestones under recurring Topic labels, not dates or one label per sentence.` : ''}
+    Group related milestones under recurring Topic labels, not dates or one label per sentence.` : ''}
     Keep concurrent events on different tracks at the same time. Preserve distinct storylines using stable Topic values.
   `;
 
@@ -122,9 +127,15 @@ export const extractSources = (message: any): Source[] => {
 export const toNodes = (data: { nodes?: AIResponseNode[] }, useSearch: boolean): NarrativeNode[] => {
   if (!Array.isArray(data.nodes)) throw new Error("The model's JSON has no nodes list.");
   return data.nodes.map((n) => {
-    const attrRecord: Record<string, string[]> = Array.isArray(n.attributes)
-      ? Object.fromEntries(n.attributes.map((a) => [a.key, a.values]))
-      : { ...(n.attributes ?? {}) };
+    // Some models emit a separate entry for each participant. Keep the first
+    // occurrence of every value, preserving track priority across groups.
+    const groups = Array.isArray(n.attributes) ? n.attributes :
+      Object.entries(n.attributes ?? {}).map(([key, values]) => ({ key, values }));
+    const attrRecord: Record<string, string[]> = Object.create(null);
+    for (const { key, values } of groups) {
+      const clean = values.map(value => value.trim()).filter(Boolean);
+      attrRecord[key] = [...new Set([...(attrRecord[key] ?? []), ...clean])];
+    }
     return {
       id: crypto.randomUUID(),
       time: n.time,
